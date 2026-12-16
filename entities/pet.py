@@ -98,8 +98,12 @@ from mechanics.legendaries.urshifu import UrshifuMechanics
 from mechanics.legendaries.terapagos import TerapagosMechanics
 from mechanics.legendaries.rayquaza_deoxys_duo import RayquazaDeoxysDuoMechanics
 from mechanics.legendaries.kyogre_groudon_duo import KyogreGroudonDuoMechanics
+from mechanics.legendaries.swords_of_justice import SwordsOfJusticeMechanics
+from mechanics.legendaries.keldeo import KeldeoMechanics
+from mechanics.legendaries.calyrex import CalyrexMechanics
+from mechanics.legendaries.kitakami import KitakamiMechanics
 
-class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, TerapagosMechanics, UrshifuMechanics, MelmetalMechanics, ZarudeMechanics, ZeraoraMechanics, MagearnaMechanics, UltraBeastsMechanics, MarshadowMechanics, DiancieMechanics, HoopaMechanics, LegendaryGeniesMechanics, MeloettaMechanics, GenesectMechanics, VictiniMechanics, SeaGuardiansMechanics, TapusMechanics, ShayminMechanics, DeoxysMechanics, LatiTwinsMechanics, CresseliaMechanics, DarkraiMechanics, JirachiMechanics, LegendaryRegisMechanics, CelebiMechanics, LegendaryBeastsMechanics, MewMechanics, LegendaryBirdsMechanics, MiraidonMechanics, KoraidonMechanics, EternatusMechanics, MewtwoMechanics, HoOhMechanics, LugiaMechanics, KyogreMechanics, GroudonMechanics, RayquazaMechanics, DialgaMechanics, PalkiaMechanics, GiratinaMechanics, ReshiramMechanics, ZekromMechanics, KyuremMechanics, XerneasMechanics, YveltalMechanics, ZygardeMechanics, SolgaleoMechanics, LunalaMechanics, NecrozmaMechanics, ZacianMechanics, ZamazentaMechanics, HeatranMechanics, TelekinesisMechanics, DarkArtsMechanics, SharedVFX, ExcavationMechanics, BubbleMechanics, RockMechanics, SteelMechanics, NormalMechanics, FairyMechanics, FightingMechanics, GhostMechanics, FireMechanics, ElectricMechanics, IceMechanics, FlyingMechanics, DragonMechanics, BugMechanics, GrassMechanics, PoisonMechanics):
+class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJusticeMechanics, RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, TerapagosMechanics, UrshifuMechanics, MelmetalMechanics, ZarudeMechanics, ZeraoraMechanics, MagearnaMechanics, UltraBeastsMechanics, MarshadowMechanics, DiancieMechanics, HoopaMechanics, LegendaryGeniesMechanics, MeloettaMechanics, GenesectMechanics, VictiniMechanics, SeaGuardiansMechanics, TapusMechanics, ShayminMechanics, DeoxysMechanics, LatiTwinsMechanics, CresseliaMechanics, DarkraiMechanics, JirachiMechanics, LegendaryRegisMechanics, CelebiMechanics, LegendaryBeastsMechanics, MewMechanics, LegendaryBirdsMechanics, MiraidonMechanics, KoraidonMechanics, EternatusMechanics, MewtwoMechanics, HoOhMechanics, LugiaMechanics, KyogreMechanics, GroudonMechanics, RayquazaMechanics, DialgaMechanics, PalkiaMechanics, GiratinaMechanics, ReshiramMechanics, ZekromMechanics, KyuremMechanics, XerneasMechanics, YveltalMechanics, ZygardeMechanics, SolgaleoMechanics, LunalaMechanics, NecrozmaMechanics, ZacianMechanics, ZamazentaMechanics, HeatranMechanics, TelekinesisMechanics, DarkArtsMechanics, SharedVFX, ExcavationMechanics, BubbleMechanics, RockMechanics, SteelMechanics, NormalMechanics, FairyMechanics, FightingMechanics, GhostMechanics, FireMechanics, ElectricMechanics, IceMechanics, FlyingMechanics, DragonMechanics, BugMechanics, GrassMechanics, PoisonMechanics):
     def get_legendary_cooldown(self, default_ticks):
         if not getattr(self, 'game_controller', None): return default_ticks
         base_min = self.game_controller.save_mgr.data.get('settings', {}).get('legendary_cooldown', 60)
@@ -148,11 +152,11 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
             "articuno", "articuni1", "zapdos", "zapdos1", "moltres", "moltres1", "mewtwo", "mew", "raikou", "entei", "suicune", "lugia", "hooh", "celebi",
             "regirock", "regice", "registeel", "latias", "latios", "kyogre", "groudon", "rayquaza", "jirachi", "deoxys", "deoxys1", "deoxys2", "deoxys3",
             "uxie", "mesprit", "azelf", "dialga", "palkia", "heatran", "regigigas", "giratina", "giratina1", "cresselia", "manaphy", "phione", "darkrai", "shaymin", "shaymin1", "arceus",
-            "victini", "cobalion", "terrakion", "virizion", "tornadus", "tornadus1", "thundurus", "thundurus1", "reshiram", "zekrom", "landorus", "landorus1", "kyurem", "kyurem1", "kyurem2", "keldeo", "meloetta", "meloetta1", "genesect",
+            "victini", "cobalion", "terrakion", "virizion", "tornadus", "tornadus1", "thundurus", "thundurus1", "reshiram", "zekrom", "landorus", "landorus1", "kyurem", "kyurem1", "kyurem2", "keldeo", "keldeo1", "meloetta", "meloetta1", "genesect",
             "xerneas", "yveltal", "zygarde", "diancie", "hoopa", "hoopa1", "volcanion",
             "tapukoko", "tapulele", "tapubulu", "tapufini", "cosmog", "cosmoem", "solgaleo", "lunala", "nihilego", "buzzwole", "pheromosa", "xurkillree", "celesteela", "kartana", "guzzlord", "necrozma", "necrozma1", "necrozma2", "magearna", "marshadow", "poipole", "naganadel", "stakataka", "blacephalon", "zeraora", "melmetal",
-            "zacian", "zacian1", "zamazenta", "zamazenta1", "eternatus", "kubfu", "urshifu", "urshifu1", "zarude", "regieleki", "regidrago", "glastrier", "spectrier", "calyrex", "enamorus", "enamorus1",
-            "tinglu", "chienpao", "wochien", "chiyu", "koraidon", "miraidon", "walkingwake", "ironleaves", "okidogi", "munkidori", "fezandipiti", "ogerpon", "terapagos", "terapagos1", "pecharunt", "ragingbolt", "gougingfire", "ironboulder", "ironcrown"
+            "zacian", "zacian1", "zamazenta", "zamazenta1", "eternatus", "kubfu", "urshifu", "urshifu1", "zarude", "regieleki", "regidrago", "glastrier", "spectrier", "calyrex", "calyrex1", "calyrex2", "enamorus", "enamorus1",
+            "tinglu", "chienpao", "wochien", "chiyu", "koraidon", "miraidon", "walkingwake", "ironleaves", "okidogi", "munkidori", "fezandipiti", "ogerpon", "ogerpon1", "ogerpon2", "ogerpon3", "ogerpon4", "ogerpon5", "ogerpon6", "ogerpon7", "terapagos", "terapagos1", "pecharunt", "ragingbolt", "gougingfire", "ironboulder", "ironcrown"
         }
         
         rpg_data = self.config.get("rpg_data", {})
@@ -420,7 +424,8 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
             "meloetta", "meloetta1", "giratina1", "zacian1", "zamazenta1", "shaymin1",
             "thundurus", "thundurus1", "tornadus", "tornadus1", "landorus", "landorus1",
             "enamorus", "enamorus1", "dialga", "dialga1", "palkia", "palkia1",
-            "keldeo1", "hoopa", "hoopa1", "urshifu", "urshifu1", "terapagos1"
+            "keldeo1", "hoopa", "hoopa1", "urshifu", "urshifu1", "terapagos1", "calyrex1", "calyrex2",
+            "ogerpon", "ogerpon1", "ogerpon2", "ogerpon3", "ogerpon4", "ogerpon5", "ogerpon6", "ogerpon7"
         ]
         if normalized_name in shakeable_forms:
             self.meloetta_angle_sum = 0
@@ -623,6 +628,18 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
         elif self.current_state.startswith('beast_') and hasattr(self, 'cancel_beast_arts'):
             self.cancel_beast_arts()
 
+        elif self.current_state.startswith('sword_') and hasattr(self, 'cancel_sword_arts'):
+            self.cancel_sword_arts()
+
+        elif self.current_state.startswith('keldeo_') and hasattr(self, 'cancel_keldeo_arts'):
+            self.cancel_keldeo_arts()
+
+        elif self.current_state.startswith('calyrex_') and hasattr(self, 'cancel_calyrex_arts'):
+            self.cancel_calyrex_arts()
+
+        elif self.current_state.startswith('kitakami_') and hasattr(self, 'cancel_kitakami_arts'):
+            self.cancel_kitakami_arts()
+
         elif self.current_state.startswith('genie_') and hasattr(self, 'cancel_genie_arts'):
             self.cancel_genie_arts()
 
@@ -766,7 +783,8 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
             "thundurus", "thundurus1", "tornadus", "tornadus1", "landorus", "landorus1",
             "enamorus", "enamorus1", "dialga", "dialga1", "palkia", "palkia1",
             "keldeo1", "hoopa", "hoopa1", "urshifu", "urshifu1", "terapagos1",
-            "deoxys", "deoxys1", "deoxys2", "deoxys3"
+            "deoxys", "deoxys1", "deoxys2", "deoxys3", "calyrex1", "calyrex2",
+            "ogerpon", "ogerpon1", "ogerpon2", "ogerpon3", "ogerpon4", "ogerpon5", "ogerpon6", "ogerpon7"
         ]
         if normalized_name in shakeable_forms:
             dx = pointer_x - getattr(self, 'last_mouse_x', pointer_x)
@@ -947,6 +965,18 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
         elif self.current_state.startswith('beast_') and hasattr(self, 'cancel_beast_arts'):
             self.cancel_beast_arts()
 
+        elif self.current_state.startswith('sword_') and hasattr(self, 'cancel_sword_arts'):
+            self.cancel_sword_arts()
+
+        elif self.current_state.startswith('keldeo_') and hasattr(self, 'cancel_keldeo_arts'):
+            self.cancel_keldeo_arts()
+
+        elif self.current_state.startswith('calyrex_') and hasattr(self, 'cancel_calyrex_arts'):
+            self.cancel_calyrex_arts()
+
+        elif self.current_state.startswith('kitakami_') and hasattr(self, 'cancel_kitakami_arts'):
+            self.cancel_kitakami_arts()
+
         elif self.current_state.startswith('genie_') and hasattr(self, 'cancel_genie_arts'):
             self.cancel_genie_arts()
 
@@ -1026,6 +1056,36 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
                 self.current_state = 'deluge_float'
             else:
                 self.current_state = 'thrown'
+
+            # --- CALYREX FUSION ON DROP ---
+            if not getattr(self, 'is_wild', False) and self.pet_name.lower().replace("_", "").replace("-", "") == "calyrex" and getattr(self, 'get_all_pets', None):
+                gc = getattr(self, 'game_controller', None)
+                if gc:
+                    cx = self.x + self.size_w / 2
+                    cy = self.y + self.size_h / 2
+                    for p in list(self.get_all_pets()):
+                        if p == self or getattr(p, 'is_wild', False) or getattr(p, 'is_egg', False) or p.current_state in ['exiting', 'dragged']:
+                            continue
+                        pname = p.pet_name.lower().replace("_", "").replace("-", "")
+                        if pname in ("glastrier", "spectrier"):
+                            px = p.x + p.size_w / 2
+                            py = p.y + p.size_h / 2
+                            if math.hypot(px - cx, py - cy) <= 100:
+                                target_form = "calyrex_1" if pname == "glastrier" else "calyrex_2"
+                                vfx_colors = ["#00FFFF", "#87CEFA", "#FFFFFF"] if pname == "glastrier" else ["#8B5CF6", "#C084FC", "#FFFFFF"]
+                                p.current_state = 'exiting'
+                                if p in gc.active_instances:
+                                    gc.active_instances.remove(p)
+                                pid = p.pet_data.get("id")
+                                gc.save_mgr.data["inventory"] = [item for item in gc.save_mgr.data["inventory"] if item.get("id") != pid]
+                                try:
+                                    p.window.destroy()
+                                except Exception:
+                                    pass
+                                gc.sync_save_state()
+                                gc.update_pc_ui()
+                                self.swap_form_generic(target_form, vfx_colors)
+                                break
 
     def get_window_environment(self):
         is_inverted = getattr(self, 'gravity_inverted', False)
@@ -1355,6 +1415,8 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
         if time.time() < self.pet_data.get("xp_boost_expiry", 0):
             amount = int(amount * 1.5)
             
+        if "xp" not in self.pet_data:
+            self.pet_data["xp"] = 0
         self.pet_data["xp"] += amount
         xp_needed = self.pet_data["level"] * 30 
         
@@ -1560,25 +1622,28 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
         elif self.current_state == 'tk_lifted':
             if hasattr(self, 'manage_tk_aura'): self.manage_tk_aura(self.canvas, self.size_w, self.size_h, False)
             master = getattr(self, 'tk_master', None)
+            self.tk_master = None
+            self.current_state = 'falling'
             if master and master.current_state == 'tk_channeling':
-                if hasattr(master, 'interrupt_current_state'): master.interrupt_current_state()
+                master.tk_target = None
                 master.current_state = 'idle'
                 if hasattr(master, 'manage_tk_aura'): master.manage_tk_aura(master.canvas, master.size_w, master.size_h, False)
-                master.tk_target = None
-            self.tk_master = None
+                if hasattr(master, 'interrupt_current_state'): master.interrupt_current_state()
         
         elif self.current_state == 'tk_channeling':
             if hasattr(self, 'manage_tk_aura'): self.manage_tk_aura(self.canvas, self.size_w, self.size_h, False)
             t_targ = getattr(self, 'tk_target', None)
+            self.tk_target = None
+            self.current_state = 'idle'
             if t_targ:
                 if hasattr(self, 'manage_tk_aura'):
                     t_w = getattr(t_targ, 'size_w', getattr(t_targ, 'size', 0))
                     t_h = getattr(t_targ, 'size_h', getattr(t_targ, 'size', 0))
                     if t_w and t_h: self.manage_tk_aura(t_targ.canvas, t_w, t_h, False)
-                if hasattr(t_targ, 'interrupt_current_state'): t_targ.interrupt_current_state()
-                t_targ.current_state = 'falling'
                 if hasattr(t_targ, 'tk_master'): t_targ.tk_master = None
-            self.tk_target = None
+                if getattr(t_targ, 'current_state', None) == 'tk_lifted':
+                    t_targ.current_state = 'falling'
+                if hasattr(t_targ, 'interrupt_current_state'): t_targ.interrupt_current_state()
 
         elif self.current_state in ['digging', 'digging_in', 'digging_out']:
             self.canvas.itemconfig(self.canvas_image_id, state='normal')
@@ -1682,6 +1747,14 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
             if hasattr(self, 'cancel_mew_arts'): self.cancel_mew_arts()
         elif self.current_state.startswith('beast_'):
             if hasattr(self, 'cancel_beast_arts'): self.cancel_beast_arts()
+        elif self.current_state.startswith('sword_'):
+            if hasattr(self, 'cancel_sword_arts'): self.cancel_sword_arts()
+        elif self.current_state.startswith('keldeo_'):
+            if hasattr(self, 'cancel_keldeo_arts'): self.cancel_keldeo_arts()
+        elif self.current_state.startswith('calyrex_'):
+            if hasattr(self, 'cancel_calyrex_arts'): self.cancel_calyrex_arts()
+        elif self.current_state.startswith('kitakami_'):
+            if hasattr(self, 'cancel_kitakami_arts'): self.cancel_kitakami_arts()
         elif self.current_state.startswith('genie_'):
             if hasattr(self, 'cancel_genie_arts'): self.cancel_genie_arts()
         elif self.current_state in ['celebi_channeling', 'celebi_wait', 'celebi_freeze', 'celebi_revert_flight']:
@@ -1936,6 +2009,14 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
                 self.cancel_mew_arts()
             elif self.current_state.startswith('beast_') and hasattr(self, 'cancel_beast_arts'):
                 self.cancel_beast_arts()
+            elif self.current_state.startswith('sword_') and hasattr(self, 'cancel_sword_arts'):
+                self.cancel_sword_arts()
+            elif self.current_state.startswith('keldeo_') and hasattr(self, 'cancel_keldeo_arts'):
+                self.cancel_keldeo_arts()
+            elif self.current_state.startswith('calyrex_') and hasattr(self, 'cancel_calyrex_arts'):
+                self.cancel_calyrex_arts()
+            elif self.current_state.startswith('kitakami_') and hasattr(self, 'cancel_kitakami_arts'):
+                self.cancel_kitakami_arts()
             elif self.current_state.startswith('genie_') and hasattr(self, 'cancel_genie_arts'):
                 self.cancel_genie_arts()
             elif self.current_state in ['celebi_channeling', 'celebi_wait', 'celebi_freeze', 'celebi_revert_flight'] and hasattr(self, 'cancel_celebi_arts'):
@@ -2195,11 +2276,13 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
 
             elif anim_state in ['beast_channeling', 'beast_roar', 'beast_wait_clear']:
                 anim_state = 'idle'
+            elif anim_state in ['sword_channeling', 'sword_slash', 'sword_wait_clear', 'keldeo_sable_charge', 'keldeo_wait_clear', 'calyrex_glastrier_charge', 'calyrex_spectrier_charge', 'calyrex_crown_charge', 'calyrex_ice_charge', 'calyrex_shadow_charge', 'calyrex_wait_clear', 'calyrex_levitated', 'kitakami_okidogi_charge', 'kitakami_munkidori_charge', 'kitakami_fezandipiti_charge', 'kitakami_pecharunt_charge', 'kitakami_pecharunt_throw', 'kitakami_ogerpon_charge', 'kitakami_wait_clear']:
+                anim_state = 'idle'
             elif anim_state in ['genie_channeling', 'genie_shoot', 'genie_wait_tornado', 'genie_finish']:
                 anim_state = 'idle'
-            elif anim_state in ['tornadus_victim', 'landorus_thrown', 'enamorus_joy']:
+            elif anim_state in ['tornadus_victim', 'landorus_thrown', 'enamorus_joy', 'kitakami_okidogi_leap', 'kitakami_ogerpon_leap']:
                 anim_state = 'falling'
-            elif anim_state == 'beast_dash':
+            elif anim_state in ['beast_dash', 'sword_dash', 'keldeo_hydro_bounce', 'calyrex_glastrier_stampede', 'calyrex_spectrier_gallop', 'calyrex_ice_barrage', 'calyrex_shadow_barrage', 'kitakami_mochi_dance']:
                 anim_state = 'walking'
                 target_ms = max(10, self.frame_rate_active // 2)
             elif anim_state == 'beast_dismount':
@@ -3193,6 +3276,10 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
         self.bird_cooldown = max(0, getattr(self, 'bird_cooldown', 0) - 1)
         self.mew_cooldown = max(0, getattr(self, 'mew_cooldown', 0) - 1)
         self.beast_cooldown = max(0, getattr(self, 'beast_cooldown', 0) - 1)
+        self.sword_cooldown = max(0, getattr(self, 'sword_cooldown', 0) - 1)
+        self.keldeo_cooldown = max(0, getattr(self, 'keldeo_cooldown', 0) - 1)
+        self.calyrex_cooldown = max(0, getattr(self, 'calyrex_cooldown', 0) - 1)
+        self.kitakami_cooldown = max(0, getattr(self, 'kitakami_cooldown', 0) - 1)
         self.celebi_cooldown = max(0, getattr(self, 'celebi_cooldown', 0) - 1) 
         self.regi_cooldown = max(0, getattr(self, 'regi_cooldown', 0) - 1)
         self.jirachi_cooldown = max(0, getattr(self, 'jirachi_cooldown', 0) - 1)
@@ -3298,6 +3385,35 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
                 if random.randint(1, 1000) <= 8:
                     self.beast_cooldown = self.get_legendary_cooldown(72000) 
                     self.trigger_beast_arts()
+                    return
+
+            # --- EXCLUSIVE MECHANIC: SWORDS OF JUSTICE (COBALION, VIRIZION, TERRAKION + PARADOX) ---
+            if normalized_name in ["cobalion", "virizion", "terrakion", "ironcrown", "ironleaves", "ironboulder"] and getattr(self, 'sword_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
+                if random.randint(1, 1000) <= 8:
+                    self.sword_cooldown = self.get_legendary_cooldown(72000)
+                    self.trigger_sword_arts()
+                    return
+
+            # --- EXCLUSIVE MECHANIC: KELDEO (HYDRO-JET + SECRET SWORD) ---
+            if normalized_name in ["keldeo", "keldeo1"] and getattr(self, 'keldeo_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
+                if random.randint(1, 1000) <= 8:
+                    self.keldeo_cooldown = self.get_legendary_cooldown(72000)
+                    self.trigger_keldeo_arts()
+                    return
+
+            # --- EXCLUSIVE MECHANIC: CALYREX & STEEDS (GLASTRIER, SPECTRIER, CALYREX, ICE/SHADOW RIDER) ---
+            if normalized_name in ["glastrier", "spectrier", "calyrex", "calyrex1", "calyrex2"] and getattr(self, 'calyrex_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
+                if random.randint(1, 1000) <= 8:
+                    self.calyrex_cooldown = self.get_legendary_cooldown(72000)
+                    self.trigger_calyrex_arts()
+                    return
+
+            # --- EXCLUSIVE MECHANIC: KITAKAMI (LOYAL THREE, PECHARUNT, OGERPON) ---
+            kitakami_names = ["okidogi", "munkidori", "fezandipiti", "pecharunt", "ogerpon", "ogerpon1", "ogerpon2", "ogerpon3", "ogerpon4", "ogerpon5", "ogerpon6", "ogerpon7"]
+            if normalized_name in kitakami_names and getattr(self, 'kitakami_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
+                if random.randint(1, 1000) <= 8:
+                    self.kitakami_cooldown = self.get_legendary_cooldown(72000)
+                    self.trigger_kitakami_arts()
                     return
 
             # --- EXCLUSIVE MECHANIC: LEGENDARY GENIES (TORNADUS, THUNDURUS, LANDORUS, ENAMORUS) ---
@@ -4480,7 +4596,17 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
             "deoxys": ("deoxys_1", ["#FF4500", "#00FFFF", "#FFA500"]),
             "deoxys1": ("deoxys_2", ["#FF4500", "#00FFFF", "#FFA500"]),
             "deoxys2": ("deoxys_3", ["#FF4500", "#00FFFF", "#FFA500"]),
-            "deoxys3": ("deoxys", ["#FF4500", "#00FFFF", "#FFA500"])
+            "deoxys3": ("deoxys", ["#FF4500", "#00FFFF", "#FFA500"]),
+            "calyrex1": ("calyrex", ["#00FFFF", "#87CEFA", "#FFFFFF"]),
+            "calyrex2": ("calyrex", ["#8B5CF6", "#C084FC", "#FFFFFF"]),
+            "ogerpon": ("ogerpon_1", ["#00FFFF", "#38BDF8", "#FFFFFF"]),
+            "ogerpon1": ("ogerpon_2", ["#FF4500", "#FFA500", "#FEF08A"]),
+            "ogerpon2": ("ogerpon_3", ["#D97706", "#92400E", "#FDE047"]),
+            "ogerpon3": ("ogerpon", ["#22C55E", "#86EFAC", "#FFFFFF"]),
+            "ogerpon4": ("ogerpon", ["#22C55E", "#86EFAC", "#FFFFFF"]),
+            "ogerpon5": ("ogerpon_1", ["#00FFFF", "#38BDF8", "#FFFFFF"]),
+            "ogerpon6": ("ogerpon_2", ["#FF4500", "#FFA500", "#FEF08A"]),
+            "ogerpon7": ("ogerpon_3", ["#D97706", "#92400E", "#FDE047"]),
         }
         
         if name in form_mappings:
@@ -4517,7 +4643,36 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
                 except: pass
                 
                 self.swap_form_generic(target_form, colors)
-                
+
+            elif name in ["calyrex1", "calyrex2"]:
+                gc = getattr(self, 'game_controller', None)
+                if gc and not getattr(self, 'is_wild', False):
+                    active_pets_only = len([p for p in gc.active_instances if not getattr(p, 'is_egg', False)])
+                    if active_pets_only < 6:
+                        import uuid
+                        horse_species = "glastrier" if name == "calyrex1" else "spectrier"
+                        self.swap_form_generic("calyrex", colors)
+                        lvl = self.pet_data.get("level", 50)
+                        horse_data = {
+                            "id": str(uuid.uuid4()),
+                            "species": horse_species,
+                            "level": lvl,
+                            "xp": 0,
+                            "is_shiny": self.is_shiny,
+                            "last_evolution_level": lvl,
+                            "flying_height_pct": 3.0,
+                            "xp_boost_expiry": 0,
+                            "is_egg": False,
+                        }
+                        gc.save_mgr.data["inventory"].append(horse_data)
+                        spawn_x = max(self.v_x + 40, min(self.v_x + self.v_width - 120, self.x + (80 if self.is_facing_right else -80)))
+                        gc.spawn_entity(horse_data, is_wild=False, coords=(spawn_x, self.y))
+                        new_horse = gc.active_instances[-1] if gc.active_instances else None
+                        if new_horse and hasattr(new_horse, 'show_alter_form_vfx'):
+                            new_horse.show_alter_form_vfx(colors)
+                        gc.save_mgr.save_data()
+                        gc.update_pc_ui()
+
             else:
                 self.swap_form_generic(target_form, colors)
 
@@ -4621,6 +4776,32 @@ class DesktopPet(RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, Terapago
             'beast_roar',
             'beast_dash',
             'beast_wait_clear',
+            'sword_channeling',
+            'sword_dash',
+            'sword_slash',
+            'sword_wait_clear',
+            'keldeo_hydro_bounce',
+            'keldeo_sable_charge',
+            'keldeo_wait_clear',
+            'calyrex_glastrier_charge',
+            'calyrex_glastrier_stampede',
+            'calyrex_spectrier_charge',
+            'calyrex_spectrier_gallop',
+            'calyrex_crown_charge',
+            'calyrex_ice_charge',
+            'calyrex_ice_barrage',
+            'calyrex_shadow_charge',
+            'calyrex_shadow_barrage',
+            'calyrex_wait_clear',
+            'kitakami_okidogi_charge',
+            'kitakami_okidogi_leap',
+            'kitakami_munkidori_charge',
+            'kitakami_fezandipiti_charge',
+            'kitakami_pecharunt_charge',
+            'kitakami_pecharunt_throw',
+            'kitakami_ogerpon_charge',
+            'kitakami_ogerpon_leap',
+            'kitakami_wait_clear',
             'genie_channeling',
             'genie_shoot',
             'genie_wait_tornado',

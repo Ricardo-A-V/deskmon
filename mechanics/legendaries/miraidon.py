@@ -33,7 +33,7 @@ class MiraidonMechanics:
             self.surface_angle = 0
             
             if getattr(self, 'is_flying', False):
-                self.floor_y = getattr(self, 'target_floor_y', self.y)
+                self.floor_y = self.y
                 self.current_state = 'ascending'
             else:
                 self.current_state = 'falling'
@@ -96,6 +96,19 @@ class MiraidonMechanics:
             else:
                 self.mrd_vfx_canvas.delete(p['id'])
         self.mrd_particles = alive
+
+    def _spawn_electric_trail_segment(self):
+        if not hasattr(self, 'mrd_vfx_canvas') or not self.mrd_vfx_canvas: return
+        cx = self.x - self.v_x + self.size_w / 2
+        cy = self.y - self.v_y + self.size_h / 2
+        size = 14
+        tid = self.mrd_vfx_canvas.create_rectangle(
+            cx - size, cy - size, cx + size, cy + size,
+            fill="#00FFFF", outline="#00FFFF"
+        )
+        self.mrd_trail.append({
+            'id': tid, 'x': cx, 'y': cy, 'size': size, 'life': 60
+        })
 
     def _process_mrd_trail(self):
         if not hasattr(self, 'mrd_vfx_canvas') or not self.mrd_vfx_canvas: return
@@ -173,6 +186,25 @@ class MiraidonMechanics:
         target.v_y_velocity = 0.0
         
         target.para_vfx_loop()
+
+    def _spawn_electric_absorption(self):
+        if not hasattr(self, 'mrd_vfx_canvas'): return
+        cx = self.x - self.v_x + self.size_w / 2
+        cy = self.y - self.v_y + self.size_h / 2
+        for _ in range(3):
+            angle = random.uniform(0, 2 * math.pi)
+            dist = random.uniform(80, 160)
+            px = cx + math.cos(angle) * dist
+            py = cy + math.sin(angle) * dist
+            color = random.choice(["#00FFFF", "#00BFFF", "#FFFF00", "#FFFFFF"])
+            size = random.choice([2, 3, 4])
+
+            speed = random.uniform(10.0, 20.0)
+            vx = -math.cos(angle) * speed
+            vy = -math.sin(angle) * speed
+
+            pid = self.mrd_vfx_canvas.create_rectangle(px-size, py-size, px+size, py+size, fill=color, outline=color)
+            self.mrd_particles.append({'id': pid, 'x': px, 'y': py, 'vx': vx, 'vy': vy, 'life': 10, 'size': size})
 
     def _fsm_miraidon_absorb(self):
         self.mrd_timer -= 1
