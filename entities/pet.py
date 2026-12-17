@@ -430,6 +430,10 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
         if normalized_name in shakeable_forms:
             self.meloetta_angle_sum = 0
             self.last_meloetta_angle = None
+        if self.current_state == 'wave_riding':
+            self._k_release_ogerpon_wave_target('falling')
+        if self.current_state in ['kitakami_root_grabbed', 'kitakami_root_pinned']:
+            self._k_release_root_effect()
         if self.current_state == 'regirock_embedded':
             self.current_state = 'dragged'
             self.surface_angle = 0
@@ -2276,15 +2280,18 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
 
             elif anim_state in ['beast_channeling', 'beast_roar', 'beast_wait_clear']:
                 anim_state = 'idle'
-            elif anim_state in ['sword_channeling', 'sword_slash', 'sword_wait_clear', 'keldeo_sable_charge', 'keldeo_wait_clear', 'calyrex_glastrier_charge', 'calyrex_spectrier_charge', 'calyrex_crown_charge', 'calyrex_ice_charge', 'calyrex_shadow_charge', 'calyrex_wait_clear', 'calyrex_levitated', 'kitakami_okidogi_charge', 'kitakami_munkidori_charge', 'kitakami_fezandipiti_charge', 'kitakami_pecharunt_charge', 'kitakami_pecharunt_throw', 'kitakami_ogerpon_charge', 'kitakami_wait_clear']:
+            elif anim_state in ['sword_channeling', 'sword_slash', 'sword_wait_clear', 'keldeo_sable_charge', 'keldeo_wait_clear', 'calyrex_glastrier_charge', 'calyrex_spectrier_charge', 'calyrex_crown_charge', 'calyrex_ice_charge', 'calyrex_shadow_charge', 'calyrex_wait_clear', 'calyrex_levitated', 'kitakami_okidogi_charge', 'kitakami_munkidori_charge', 'kitakami_fezandipiti_charge', 'kitakami_pecharunt_charge', 'kitakami_pecharunt_throw', 'kitakami_ogerpon_charge', 'kitakami_root_pinned', 'kitakami_wait_clear']:
                 anim_state = 'idle'
             elif anim_state in ['genie_channeling', 'genie_shoot', 'genie_wait_tornado', 'genie_finish']:
                 anim_state = 'idle'
-            elif anim_state in ['tornadus_victim', 'landorus_thrown', 'enamorus_joy', 'kitakami_okidogi_leap', 'kitakami_ogerpon_leap']:
+            elif anim_state in ['tornadus_victim', 'landorus_thrown', 'enamorus_joy', 'kitakami_okidogi_leap', 'kitakami_ogerpon_leap', 'kitakami_root_grabbed', 'wave_riding']:
                 anim_state = 'falling'
             elif anim_state in ['beast_dash', 'sword_dash', 'keldeo_hydro_bounce', 'calyrex_glastrier_stampede', 'calyrex_spectrier_gallop', 'calyrex_ice_barrage', 'calyrex_shadow_barrage', 'kitakami_mochi_dance']:
                 anim_state = 'walking'
                 target_ms = max(10, self.frame_rate_active // 2)
+            elif anim_state == 'kitakami_charmed':
+                anim_state = 'walking'
+                target_ms = self.frame_rate_active
             elif anim_state == 'beast_dismount':
                 anim_state = 'falling'
 
@@ -4801,7 +4808,10 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
             'kitakami_pecharunt_throw',
             'kitakami_ogerpon_charge',
             'kitakami_ogerpon_leap',
+            'kitakami_root_grabbed',
+            'kitakami_root_pinned',
             'kitakami_wait_clear',
+            'kitakami_charmed',
             'genie_channeling',
             'genie_shoot',
             'genie_wait_tornado',
