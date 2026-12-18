@@ -102,8 +102,9 @@ from mechanics.legendaries.swords_of_justice import SwordsOfJusticeMechanics
 from mechanics.legendaries.keldeo import KeldeoMechanics
 from mechanics.legendaries.calyrex import CalyrexMechanics
 from mechanics.legendaries.kitakami import KitakamiMechanics
+from mechanics.legendaries.ruinous_quartet import RuinousQuartetMechanics
 
-class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJusticeMechanics, RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, TerapagosMechanics, UrshifuMechanics, MelmetalMechanics, ZarudeMechanics, ZeraoraMechanics, MagearnaMechanics, UltraBeastsMechanics, MarshadowMechanics, DiancieMechanics, HoopaMechanics, LegendaryGeniesMechanics, MeloettaMechanics, GenesectMechanics, VictiniMechanics, SeaGuardiansMechanics, TapusMechanics, ShayminMechanics, DeoxysMechanics, LatiTwinsMechanics, CresseliaMechanics, DarkraiMechanics, JirachiMechanics, LegendaryRegisMechanics, CelebiMechanics, LegendaryBeastsMechanics, MewMechanics, LegendaryBirdsMechanics, MiraidonMechanics, KoraidonMechanics, EternatusMechanics, MewtwoMechanics, HoOhMechanics, LugiaMechanics, KyogreMechanics, GroudonMechanics, RayquazaMechanics, DialgaMechanics, PalkiaMechanics, GiratinaMechanics, ReshiramMechanics, ZekromMechanics, KyuremMechanics, XerneasMechanics, YveltalMechanics, ZygardeMechanics, SolgaleoMechanics, LunalaMechanics, NecrozmaMechanics, ZacianMechanics, ZamazentaMechanics, HeatranMechanics, TelekinesisMechanics, DarkArtsMechanics, SharedVFX, ExcavationMechanics, BubbleMechanics, RockMechanics, SteelMechanics, NormalMechanics, FairyMechanics, FightingMechanics, GhostMechanics, FireMechanics, ElectricMechanics, IceMechanics, FlyingMechanics, DragonMechanics, BugMechanics, GrassMechanics, PoisonMechanics):
+class DesktopPet(RuinousQuartetMechanics, KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJusticeMechanics, RayquazaDeoxysDuoMechanics, KyogreGroudonDuoMechanics, TerapagosMechanics, UrshifuMechanics, MelmetalMechanics, ZarudeMechanics, ZeraoraMechanics, MagearnaMechanics, UltraBeastsMechanics, MarshadowMechanics, DiancieMechanics, HoopaMechanics, LegendaryGeniesMechanics, MeloettaMechanics, GenesectMechanics, VictiniMechanics, SeaGuardiansMechanics, TapusMechanics, ShayminMechanics, DeoxysMechanics, LatiTwinsMechanics, CresseliaMechanics, DarkraiMechanics, JirachiMechanics, LegendaryRegisMechanics, CelebiMechanics, LegendaryBeastsMechanics, MewMechanics, LegendaryBirdsMechanics, MiraidonMechanics, KoraidonMechanics, EternatusMechanics, MewtwoMechanics, HoOhMechanics, LugiaMechanics, KyogreMechanics, GroudonMechanics, RayquazaMechanics, DialgaMechanics, PalkiaMechanics, GiratinaMechanics, ReshiramMechanics, ZekromMechanics, KyuremMechanics, XerneasMechanics, YveltalMechanics, ZygardeMechanics, SolgaleoMechanics, LunalaMechanics, NecrozmaMechanics, ZacianMechanics, ZamazentaMechanics, HeatranMechanics, TelekinesisMechanics, DarkArtsMechanics, SharedVFX, ExcavationMechanics, BubbleMechanics, RockMechanics, SteelMechanics, NormalMechanics, FairyMechanics, FightingMechanics, GhostMechanics, FireMechanics, ElectricMechanics, IceMechanics, FlyingMechanics, DragonMechanics, BugMechanics, GrassMechanics, PoisonMechanics):
     def get_legendary_cooldown(self, default_ticks):
         if not getattr(self, 'game_controller', None): return default_ticks
         base_min = self.game_controller.save_mgr.data.get('settings', {}).get('legendary_cooldown', 60)
@@ -430,6 +431,10 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
         if normalized_name in shakeable_forms:
             self.meloetta_angle_sum = 0
             self.last_meloetta_angle = None
+        if self.current_state == 'ruinous_vined':
+            self._ruinous_release_vine()
+        elif self.current_state.startswith('ruinous_'):
+            self.cancel_ruinous_quartet_arts()
         if self.current_state == 'wave_riding':
             self._k_release_ogerpon_wave_target('falling')
         if self.current_state in ['kitakami_root_grabbed', 'kitakami_root_pinned']:
@@ -643,6 +648,11 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
 
         elif self.current_state.startswith('kitakami_') and hasattr(self, 'cancel_kitakami_arts'):
             self.cancel_kitakami_arts()
+        elif self.current_state.startswith('ruinous_') and hasattr(self, 'cancel_ruinous_quartet_arts'):
+            if self.current_state == 'ruinous_vined':
+                self._ruinous_release_vine()
+            else:
+                self.cancel_ruinous_quartet_arts()
 
         elif self.current_state.startswith('genie_') and hasattr(self, 'cancel_genie_arts'):
             self.cancel_genie_arts()
@@ -749,6 +759,11 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
                 elif hasattr(self, 'cancel_terapagos_arts') and (self.current_state.startswith('terapagos_') or self.current_state.startswith('tera_')):
                     self.cancel_terapagos_arts()
                     self.cancel_tera_victim_arts()
+                elif self.current_state.startswith('ruinous_'):
+                    if self.current_state == 'ruinous_vined':
+                        self._ruinous_release_vine()
+                    else:
+                        self.cancel_ruinous_quartet_arts()
                 elif self.current_state in self.DUO_STATES:
                     self.cancel_rayquaza_deoxys_duo()
                 
@@ -2280,11 +2295,22 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
 
             elif anim_state in ['beast_channeling', 'beast_roar', 'beast_wait_clear']:
                 anim_state = 'idle'
-            elif anim_state in ['sword_channeling', 'sword_slash', 'sword_wait_clear', 'keldeo_sable_charge', 'keldeo_wait_clear', 'calyrex_glastrier_charge', 'calyrex_spectrier_charge', 'calyrex_crown_charge', 'calyrex_ice_charge', 'calyrex_shadow_charge', 'calyrex_wait_clear', 'calyrex_levitated', 'kitakami_okidogi_charge', 'kitakami_munkidori_charge', 'kitakami_fezandipiti_charge', 'kitakami_pecharunt_charge', 'kitakami_pecharunt_throw', 'kitakami_ogerpon_charge', 'kitakami_root_pinned', 'kitakami_wait_clear']:
+            elif anim_state in ['sword_channeling', 'sword_slash', 'sword_wait_clear', 'keldeo_sable_charge', 'keldeo_wait_clear', 'calyrex_glastrier_charge', 'calyrex_spectrier_charge', 'calyrex_crown_charge', 'calyrex_ice_charge', 'calyrex_shadow_charge', 'calyrex_wait_clear', 'calyrex_levitated', 'kitakami_okidogi_charge', 'kitakami_munkidori_charge', 'kitakami_fezandipiti_charge', 'kitakami_pecharunt_charge', 'kitakami_pecharunt_throw', 'kitakami_ogerpon_charge', 'kitakami_root_pinned', 'kitakami_wait_clear', 'ruinous_channeling']:
                 anim_state = 'idle'
+            elif anim_state == 'ruinous_active':
+                if getattr(self, 'ruinous_member', '') == 'chiyu':
+                    anim_state = 'walking'
+                    target_ms = self.frame_rate_active
+                elif getattr(self, 'ruinous_member', '') == 'chienpao' and getattr(self, 'ruinous_frost_falling', False):
+                    anim_state = 'falling'
+                else:
+                    anim_state = 'idle'
+            elif anim_state == 'ruinous_dash':
+                anim_state = 'walking'
+                target_ms = max(10, self.frame_rate_active // 3)
             elif anim_state in ['genie_channeling', 'genie_shoot', 'genie_wait_tornado', 'genie_finish']:
                 anim_state = 'idle'
-            elif anim_state in ['tornadus_victim', 'landorus_thrown', 'enamorus_joy', 'kitakami_okidogi_leap', 'kitakami_ogerpon_leap', 'kitakami_root_grabbed', 'wave_riding']:
+            elif anim_state in ['tornadus_victim', 'landorus_thrown', 'enamorus_joy', 'kitakami_okidogi_leap', 'kitakami_ogerpon_leap', 'kitakami_root_grabbed', 'wave_riding', 'ruinous_vined']:
                 anim_state = 'falling'
             elif anim_state in ['beast_dash', 'sword_dash', 'keldeo_hydro_bounce', 'calyrex_glastrier_stampede', 'calyrex_spectrier_gallop', 'calyrex_ice_barrage', 'calyrex_shadow_barrage', 'kitakami_mochi_dance']:
                 anim_state = 'walking'
@@ -2496,6 +2522,7 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
         if not getattr(self, 'is_egg', False) and hasattr(self, 'canvas'):
             self.canvas.delete('effect')
             self.canvas.delete('vfx')
+            self._ruinous_tick_seal()
         if getattr(self, 'is_glitching', False) and getattr(self, 'has_genesect_glitch', False) and hasattr(self, 'spawn_genesect_particle'):
             if random.random() < 0.4:
                 cx = self.x - self.v_x + self.size_w/2 + random.uniform(-self.size_w*0.4, self.size_w*0.4)
@@ -3287,6 +3314,7 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
         self.keldeo_cooldown = max(0, getattr(self, 'keldeo_cooldown', 0) - 1)
         self.calyrex_cooldown = max(0, getattr(self, 'calyrex_cooldown', 0) - 1)
         self.kitakami_cooldown = max(0, getattr(self, 'kitakami_cooldown', 0) - 1)
+        self.ruinous_cooldown = max(0, getattr(self, 'ruinous_cooldown', 0) - 1)
         self.celebi_cooldown = max(0, getattr(self, 'celebi_cooldown', 0) - 1) 
         self.regi_cooldown = max(0, getattr(self, 'regi_cooldown', 0) - 1)
         self.jirachi_cooldown = max(0, getattr(self, 'jirachi_cooldown', 0) - 1)
@@ -3421,6 +3449,12 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
                 if random.randint(1, 1000) <= 8:
                     self.kitakami_cooldown = self.get_legendary_cooldown(72000)
                     self.trigger_kitakami_arts()
+                    return
+
+            # --- EXCLUSIVE MECHANIC: RUINOUS QUARTET ---
+            if normalized_name in self._RUINOUS_MEMBERS and getattr(self, 'ruinous_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
+                if random.randint(1, 1000) <= 8:
+                    self.trigger_ruinous_quartet_arts()
                     return
 
             # --- EXCLUSIVE MECHANIC: LEGENDARY GENIES (TORNADUS, THUNDURUS, LANDORUS, ENAMORUS) ---
@@ -4812,6 +4846,10 @@ class DesktopPet(KitakamiMechanics, CalyrexMechanics, KeldeoMechanics, SwordsOfJ
             'kitakami_root_pinned',
             'kitakami_wait_clear',
             'kitakami_charmed',
+            'ruinous_channeling',
+            'ruinous_active',
+            'ruinous_dash',
+            'ruinous_vined',
             'genie_channeling',
             'genie_shoot',
             'genie_wait_tornado',
