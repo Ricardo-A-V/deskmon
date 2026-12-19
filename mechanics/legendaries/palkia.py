@@ -207,7 +207,7 @@ class PalkiaMechanics:
             self.target_floor_y = self.v_y + getattr(self, 'target_offset_y', 0)
         
     def check_gravity_inversion(self):
-        if getattr(self, 'gravity_inverted', False) and self.current_state not in ['palkia_invert_transition', 'palkia_revert_transition', 'dragged', 'exiting']:
+        if getattr(self, 'gravity_inverted', False) and self.current_state not in ['palkia_invert_transition', 'palkia_revert_transition', 'dragged', 'exiting', 'arceus_psychic_levitated', 'arceus_psychic_fall']:
             if time.time() > getattr(self, 'gravity_inversion_end', 0):
                 self.current_state = 'palkia_revert_transition'
                 self.palkia_rot_step = 0
@@ -237,6 +237,8 @@ class PalkiaMechanics:
         if self.palkia_rot_step >= 30:
             self.surface_angle = 0
             self.gravity_inverted = False
+            if hasattr(self, 'arceus_psychic_global_lock'):
+                delattr(self, 'arceus_psychic_global_lock')
             self.current_state = 'falling'
             
             if getattr(self, 'is_flying', False):

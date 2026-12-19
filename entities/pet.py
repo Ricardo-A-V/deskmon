@@ -153,7 +153,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         LEGENDARY_MATRIX = {
             "articuno", "articuni1", "zapdos", "zapdos1", "moltres", "moltres1", "mewtwo", "mew", "raikou", "entei", "suicune", "lugia", "hooh", "celebi",
             "regirock", "regice", "registeel", "latias", "latios", "kyogre", "groudon", "rayquaza", "jirachi", "deoxys", "deoxys1", "deoxys2", "deoxys3",
-            "uxie", "mesprit", "azelf", "dialga", "palkia", "heatran", "regigigas", "giratina", "giratina1", "cresselia", "manaphy", "phione", "darkrai", "shaymin", "shaymin1", "arceus",
+            "uxie", "mesprit", "azelf", "dialga", "palkia", "heatran", "regigigas", "giratina", "giratina1", "cresselia", "manaphy", "phione", "darkrai", "shaymin", "shaymin1", "arceus", "arceus1", "arceus2", "arceus3", "arceus4", "arceus5", "arceus6", "arceus7", "arceus8", "arceus9", "arceus10", "arceus11", "arceus12", "arceus13", "arceus14", "arceus15", "arceus16", "arceus17", "arceus18",
             "victini", "cobalion", "terrakion", "virizion", "tornadus", "tornadus1", "thundurus", "thundurus1", "reshiram", "zekrom", "landorus", "landorus1", "kyurem", "kyurem1", "kyurem2", "keldeo", "keldeo1", "meloetta", "meloetta1", "genesect",
             "xerneas", "yveltal", "zygarde", "diancie", "hoopa", "hoopa1", "volcanion",
             "tapukoko", "tapulele", "tapubulu", "tapufini", "cosmog", "cosmoem", "solgaleo", "lunala", "nihilego", "buzzwole", "pheromosa", "xurkillree", "celesteela", "kartana", "guzzlord", "necrozma", "necrozma1", "necrozma2", "magearna", "marshadow", "poipole", "naganadel", "stakataka", "blacephalon", "zeraora", "melmetal",
@@ -219,6 +219,10 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         self.fighting_type = physics.get("fighting_type", False)
         for aura in ["fire_type", "ice_type", "electric_type", "flying_type", "dragon_type", "bug_type", "grass_type", "poison_type"]:
             setattr(self, aura, physics.get(aura, False))
+        if not self.is_egg:
+            arceus_type = self._arceus_type_from_form(self.pet_name)
+            if arceus_type:
+                self._arceus_set_type_properties(arceus_type)
         self.teleport_cooldown = 0
         self.sg_cooldown = 0
         self.victini_cooldown = 0
@@ -429,7 +433,10 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             "keldeo1", "hoopa", "hoopa1", "urshifu", "urshifu1", "terapagos1", "calyrex1", "calyrex2",
             "ogerpon", "ogerpon1", "ogerpon2", "ogerpon3", "ogerpon4", "ogerpon5", "ogerpon6", "ogerpon7"
         ]
-        if normalized_name in shakeable_forms:
+        if normalized_name in shakeable_forms or (
+            normalized_name.startswith('arceus')
+            and normalized_name[6:].isdigit()
+        ):
             self.meloetta_angle_sum = 0
             self.last_meloetta_angle = None
         if self.current_state == 'ruinous_vined':
@@ -812,7 +819,10 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             "deoxys", "deoxys1", "deoxys2", "deoxys3", "calyrex1", "calyrex2",
             "ogerpon", "ogerpon1", "ogerpon2", "ogerpon3", "ogerpon4", "ogerpon5", "ogerpon6", "ogerpon7"
         ]
-        if normalized_name in shakeable_forms:
+        if normalized_name in shakeable_forms or (
+            normalized_name.startswith('arceus')
+            and normalized_name[6:].isdigit()
+        ):
             dx = pointer_x - getattr(self, 'last_mouse_x', pointer_x)
             dy = pointer_y - getattr(self, 'last_mouse_y', pointer_y)
             if math.hypot(dx, dy) > 2:
@@ -1781,6 +1791,9 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             if hasattr(self, 'cancel_calyrex_arts'): self.cancel_calyrex_arts()
         elif self.current_state.startswith('kitakami_'):
             if hasattr(self, 'cancel_kitakami_arts'): self.cancel_kitakami_arts()
+        elif self.current_state.startswith('arceus_'):
+            if hasattr(self, 'cancel_arceus_judgment'):
+                self.cancel_arceus_judgment()
         elif self.current_state.startswith('genie_'):
             if hasattr(self, 'cancel_genie_arts'): self.cancel_genie_arts()
         elif self.current_state in ['celebi_channeling', 'celebi_wait', 'celebi_freeze', 'celebi_revert_flight']:
@@ -2304,8 +2317,8 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
 
             elif anim_state in ['beast_channeling', 'beast_roar', 'beast_wait_clear']:
                 anim_state = 'idle'
-            elif anim_state in ['arceus_judgment', 'arceus_absorbing', 'arceus_descending', 'arceus_victim_lifted']:
-                anim_state = 'falling' if anim_state == 'arceus_victim_lifted' else 'idle'
+            elif anim_state in ['arceus_judgment', 'arceus_absorbing', 'arceus_type_selection', 'arceus_descending', 'arceus_victim_lifted', 'arceus_fighting_barrage', 'arceus_fire_blast', 'arceus_psychic_levitated', 'arceus_psychic_fall']:
+                anim_state = 'falling' if anim_state in ['arceus_victim_lifted', 'arceus_fighting_barrage', 'arceus_fire_blast', 'arceus_psychic_levitated', 'arceus_psychic_fall'] else 'idle'
             elif anim_state in ['arceus_ascend', 'arceus_approach']:
                 anim_state = 'walking'
                 target_ms = self.frame_rate_active
@@ -3267,6 +3280,8 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         self.schedule_loop(50, self.physics_loop)
 
     def _fsm_active(self):
+        if getattr(self, 'arceus_fire_zones', None):
+            self._arceus_check_fire_zones()
         self.jump_cooldown = max(0, getattr(self, 'jump_cooldown', 0) - 1)
         self.sg_cooldown = max(0, getattr(self, 'sg_cooldown', 0) - 1)
         for t in ['electric', 'flying', 'dragon', 'bug', 'grass', 'poison', 'normal', 'rock', 'steel', 'ghost', 'fire', 'ice', 'fairy', 'fighting', 'dark', 'ground', 'water', 'psychic']:
@@ -3472,7 +3487,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                     self.trigger_ruinous_quartet_arts()
                     return
 
-            if normalized_name == "arceus" and getattr(self, 'arceus_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
+            if normalized_name.startswith("arceus") and self._arceus_type_from_form(self.pet_name) is not None and getattr(self, 'arceus_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
                 if random.randint(1, 1000) <= 8:
                     self.trigger_arceus_judgment()
                     return
@@ -4626,6 +4641,15 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
 
     def manual_alter_form(self):
         name = self.pet_name.lower().replace("_", "").replace("-", "")
+
+        if name.startswith("arceus") and name[6:].isdigit():
+            form_index = int(name[6:])
+            if 1 <= form_index <= 18:
+                self.swap_form_generic(
+                    "arceus", ["#F5F5E8", "#A8A878", "#FFFFFF"],
+                )
+                self._arceus_set_type_properties("normal")
+                return
         
         form_mappings = {
             "giratina1": ("giratina", ["#FF0000", "#FFD700", "#555555"]),
@@ -4873,6 +4897,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             'arceus_absorbing',
             'arceus_ascend',
             'arceus_approach',
+            'arceus_type_selection',
             'arceus_judgment',
             'arceus_descending',
             'genie_channeling',
@@ -4979,6 +5004,8 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         
         # 3. Structural scan
         for p in self.get_all_pets():
+            if getattr(p, 'arceus_psychic_global_lock', False):
+                return True
             if p != self and p.current_state in blocking_states:
                 return True
         return False

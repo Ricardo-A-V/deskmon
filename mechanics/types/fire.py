@@ -16,26 +16,7 @@ class FireMechanics:
             self.fire_trail_timer -= 1
             if self.fire_trail_timer % 15 == 0:
                 cx, cy = self.x + self.size_w/2, self.y + self.size_h
-                
-                def draw_fire(c, step=0):
-                    c.delete('all')
-                    if step > 20: return 
-                    
-                    colors = ["#FF4500", "#FFA500", "#FFD700"]
-                    for i in range(3):
-                        w = 8 - i * 2
-                        h = 15 - i * 4 + random.randint(-3, 3)
-                        offset_x = random.randint(-2, 2)
-                        offset_y = random.randint(-2, 2)
-                        c.create_rectangle(
-                            20 - w + offset_x, 30 - h + offset_y,
-                            20 + w + offset_x, 30 + offset_y,
-                            fill=colors[i], outline=""
-                        )
-                    c.after(150, lambda: draw_fire(c, step + 1))
-                    
-                if hasattr(self, 'spawn_static_vfx'):
-                    win = self.spawn_static_vfx(cx - 20, cy - 40, 40, 40, lambda c: draw_fire(c, 0), 4000)
+                self._spawn_fire_puddle_vfx(cx, cy, 4000)
                     
                 self.fire_puddles.append({'expires': time.time() + 4, 'x': cx, 'y': cy})
             
@@ -57,6 +38,33 @@ class FireMechanics:
                         other.current_state = 'burning'
                         other.burning_timer = 250
                         break
+
+    def _spawn_fire_puddle_vfx(self, cx, cy, life_ms):
+        if not hasattr(self, 'spawn_static_vfx'):
+            return
+
+        max_steps = max(1, life_ms // 150 - 2)
+
+        def draw_fire(canvas, step=0):
+            canvas.delete('all')
+            colors = ["#FF4500", "#FFA500", "#FFD700"]
+            for i in range(3):
+                width = 8 - i * 2
+                height = 15 - i * 4 + random.randint(-3, 3)
+                offset_x = random.randint(-2, 2)
+                offset_y = random.randint(-2, 2)
+                canvas.create_rectangle(
+                    20 - width + offset_x, 30 - height + offset_y,
+                    20 + width + offset_x, 30 + offset_y,
+                    fill=colors[i], outline="",
+                )
+            if step < max_steps:
+                canvas.after(150, lambda: draw_fire(canvas, step + 1))
+
+        self.spawn_static_vfx(
+            cx - 20, cy - 40, 40, 40,
+            lambda canvas: draw_fire(canvas), life_ms,
+        )
 
     def _fsm_burning(self):
         # Pause burning_timer at 1 to handle dissipation phase internally

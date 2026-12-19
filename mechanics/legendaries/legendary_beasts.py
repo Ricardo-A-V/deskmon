@@ -397,7 +397,7 @@ class LegendaryBeastsMechanics:
                         for target in self.get_all_pets():
                             if target == self or getattr(target, 'is_egg', False) or target.current_state in ['exiting', 'dragged']: continue
                             tx_center = target.x + target.size_w / 2
-                            ty_center = target.y + target.size_h / 2
+                            ty_center = target.y - self.v_y + target.size_h / 2
                             
                             # Sweeping intersection evaluation
                             if p['y'] - s < ty_center < p['y'] + 15 and abs(tx_center - wave_abs_x) < s*0.6:
