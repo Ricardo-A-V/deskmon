@@ -148,7 +148,12 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         
         self.config = self.load_config()
         
-        normalized_name = self.pet_name.lower().replace("_", "").replace("-", "").replace(" ", "")
+        raw_lower = self.pet_name.lower()
+        for suf in ("_mega_1", "_mega_2", "_mega", "_gmax"):
+            if raw_lower.endswith(suf):
+                raw_lower = raw_lower[:-len(suf)]
+                break
+        normalized_name = raw_lower.replace("_", "").replace("-", "").replace(" ", "")
         
         LEGENDARY_MATRIX = {
             "articuno", "articuni1", "zapdos", "zapdos1", "moltres", "moltres1", "mewtwo", "mew", "raikou", "entei", "suicune", "lugia", "hooh", "celebi",
@@ -4527,6 +4532,25 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                         self.show_heart_vfx() # Triggers the pixelated heart
                         break
 
+        # === INTERACTION WITH MEGASTONES ===
+        if self.current_state in ['idle', 'walking'] and not self.is_wild and not getattr(self, 'is_egg', False) and self.game_controller:
+            if not self.pet_data.get("mega_unlocked", False) and self.game_controller.has_mega_form(self.pet_name):
+                for stone in getattr(self.game_controller, 'active_megastones', []):
+                    if stone.current_state != 'exiting':
+                        my_cx = self.x + self.size_w / 2
+                        my_cy = self.y + self.size_h / 2
+                        stone_cx = stone.x + stone.size / 2
+                        stone_cy = stone.y + stone.size / 2
+                        dist = math.sqrt((my_cx - stone_cx)**2 + (my_cy - stone_cy)**2)
+                        if dist < max(self.size_w, self.size_h) * 0.6:
+                            self.pet_data["mega_unlocked"] = True
+                            stone.destroy()
+                            self.play_shiny_sound()
+                            self.show_alter_form_vfx(["#FF4DFF", "#00E5FF", "#FFD700", "#FFFFFF"])
+                            self.game_controller.save_mgr.save_data()
+                            self.game_controller.on_combo_select()
+                            break
+
         if self.is_flying and self.current_state not in ['socializing', 'attacking', 'eating']:
             self.fly_amplitude += 0.2
             self.y = self.floor_y + math.sin(self.fly_amplitude) * 10
@@ -4598,12 +4622,12 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                 self.config = new_config
                 physics = new_config.get("physics", {})
                 self.is_flying = physics.get("is_flying", False)
+                self.is_climbing = physics.get("is_climbing", False) and not self.is_flying
                 self.ghost_type = physics.get("ghost_type", False)
                 self.psychic_type = physics.get("psychic_type", False)
                 self.rock_type = physics.get("rock_type", False)
                 self.steel_type = physics.get("steel_type", False)
                 self.normal_type = physics.get("normal_type", False)
-                self.psychic_type = physics.get("psychic_type", False)
                 self.water_type = physics.get("water_type", False) 
                 self.ground_type = physics.get("ground_type", False)
                 self.fairy_type = physics.get("fairy_type", False)
@@ -4611,6 +4635,38 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                 self.fighting_type = physics.get("fighting_type", False)
                 for aura in ["fire_type", "ice_type", "electric_type", "flying_type", "dragon_type", "bug_type", "grass_type", "poison_type"]:
                     setattr(self, aura, physics.get(aura, False))
+
+                base_speed = physics.get("movement_speed", 2)
+                self.speed = max(1, int(base_speed * 2))
+
+                base_sp_lower = target_species.lower()
+                for suf in ("_mega_1", "_mega_2", "_mega", "_gmax"):
+                    if base_sp_lower.endswith(suf):
+                        base_sp_lower = base_sp_lower[:-len(suf)]
+                        break
+                size_mult = 1.55
+                if getattr(self, 'is_legendary', False):
+                    size_mult *= 1.2
+                if base_sp_lower == "regigigas":
+                    size_mult *= 1.5
+                    self.speed = max(1, self.speed // 2)
+                elif base_sp_lower == "hoopa1":
+                    size_mult *= 2.0
+                elif base_sp_lower == "rayquaza":
+                    size_mult *= 1.5
+
+                new_w = int(physics.get("size", 64) * size_mult)
+                new_h = int(physics.get("size", 64) * size_mult)
+                if new_w != self.size_w or new_h != self.size_h:
+                    self.y += (self.size_h - new_h)
+                    self.x += (self.size_w - new_w) // 2
+                    self.size_w = new_w
+                    self.size_h = new_h
+                    self.canvas.config(width=self.size_w, height=self.size_h)
+                    self.canvas.coords(self.canvas_image_id, self.size_w // 2, self.size_h // 2)
+                    self.window.geometry(f"{self.size_w}x{self.size_h}+{int(self.x)}+{int(self.y)}")
+
+                self.window.title(f"{new_config.get('display_name', target_species.capitalize())} Lv.{self.pet_data['level']}")
         except Exception:
             pass
 
@@ -4624,11 +4680,9 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         if not getattr(self, 'is_flying', False):
             self.target_floor_y = self.default_floor_y
 
-        bw = getattr(self, 'base_size_w', self.size_w)
-        bh = getattr(self, 'base_size_h', self.size_h)
         self.animator = DesktopPetAnimator(
             self.canvas, self.config.get("images", {}), 
-            (bw, bh), (bw, bh), anim_dir
+            (self.size_w, self.size_h), (self.size_w, self.size_h), anim_dir
         )
         
         if self.current_state != 'dragged':

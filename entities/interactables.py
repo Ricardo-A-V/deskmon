@@ -546,6 +546,79 @@ class InteractiveBerry(InteractivePokeball):
         self.update_position()
         self.window.after(30, self.physics_loop)
 
+
+class InteractiveMegastone(InteractiveBerry):
+    def __init__(self, parent_root, base_dir, get_pets_callback, on_destroy_callback):
+        self.window = tk.Toplevel(parent_root)
+        self.window.title("Megastone")
+        self.window.overrideredirect(True)
+        self.window.attributes('-topmost', True)
+        CHROMA_KEY = '#00FF00'
+        self.window.config(bg=CHROMA_KEY)
+        try:
+            self.window.wm_attributes('-transparentcolor', CHROMA_KEY)
+        except tk.TclError:
+            pass
+
+        self.get_pets = get_pets_callback
+        self.on_destroy = on_destroy_callback
+        self.base_dir = base_dir
+
+        self.size = 38
+        self.offset_y = -6
+        user32 = ctypes.windll.user32
+        self.v_x = user32.GetSystemMetrics(76)
+        self.v_y = user32.GetSystemMetrics(77)
+        self.v_width = user32.GetSystemMetrics(78)
+        self.v_height = user32.GetSystemMetrics(79)
+        self.default_floor_y = (self.v_y + self.v_height) - self.size - self.offset_y
+        self.floor_y = self.default_floor_y
+
+        spawn_edge = random.choice(['left', 'right', 'top'])
+        if spawn_edge == 'left':
+            self.x = self.v_x - self.size
+            self.y = random.randint(self.v_y, self.v_y + self.v_height // 2)
+            self.v_x_velocity = random.uniform(35.0, 55.0)
+            self.v_y_velocity = random.uniform(-10.0, -5.0)
+        elif spawn_edge == 'right':
+            self.x = self.v_x + self.v_width + self.size
+            self.y = random.randint(self.v_y, self.v_y + self.v_height // 2)
+            self.v_x_velocity = random.uniform(-55.0, -35.0)
+            self.v_y_velocity = random.uniform(-10.0, -5.0)
+        else:
+            self.x = random.randint(self.v_x, self.v_x + self.v_width - self.size)
+            self.y = self.v_y - self.size
+            self.v_x_velocity = random.uniform(-15.0, 15.0)
+            self.v_y_velocity = 5.0
+
+        self.current_state = 'thrown'
+        self.angle = 0
+        self.canvas = tk.Canvas(self.window, width=self.size, height=self.size, bg=CHROMA_KEY, highlightthickness=0)
+        self.canvas.pack()
+        self.canvas_image_id = self.canvas.create_image(self.size // 2, self.size // 2, anchor=tk.CENTER)
+
+        stone_path = os.path.join(self.base_dir, "game_env", "ui", "Megastone.png")
+        try:
+            raw_img = Image.open(stone_path).convert("RGBA")
+            r, g, b, a = raw_img.split()
+            a = a.point(lambda p: 255 if p > 127 else 0)
+            self.base_img = Image.merge("RGBA", (r, g, b, a)).resize((self.size, self.size), Image.Resampling.NEAREST)
+            self.tk_image = ImageTk.PhotoImage(self.base_img)
+            self.canvas.itemconfig(self.canvas_image_id, image=self.tk_image)
+        except Exception:
+            self.window.after(100, self.destroy)
+            return
+
+        self.window.geometry(f"{self.size}x{self.size}+{int(self.x)}+{int(self.y)}")
+        self.canvas.bind("<ButtonPress-1>", self.on_drag_start)
+        self.canvas.bind("<B1-Motion>", self.on_drag_motion)
+        self.canvas.bind("<ButtonRelease-1>", self.on_drag_release)
+        self.canvas.bind("<ButtonRelease-3>", lambda e: self.destroy())
+        self.keep_on_top()
+        self.animate_loop()
+        self.physics_loop()
+
+
 class BubbleProjectile:
     def __init__(self, parent_root, base_dir, start_x, start_y, target, on_hit_callback):
         self.window = tk.Toplevel(parent_root)

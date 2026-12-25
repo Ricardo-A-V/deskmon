@@ -8,7 +8,7 @@ from tkinter import ttk, messagebox
 from core.save_system import SaveManager
 from core.discord_rpc import DiscordRPC
 from entities.pet import DesktopPet
-from entities.interactables import InteractiveBerry, InteractivePokeball
+from entities.interactables import InteractiveBerry, InteractivePokeball, InteractiveMegastone
 from ui.menus import StarterSelectionWindow
 from entities.trainer import DesktopTrainer
 
@@ -19,6 +19,7 @@ class GameController:
         self.wild_instances = []
         self.overflow_instances = [] 
         self.active_berries = [] 
+        self.active_megastones = []
         
         base_dir = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.pets_directory = os.path.join(base_dir, "game_env", "pets")
@@ -185,7 +186,20 @@ class GameController:
         self.root.after(10000, self.xp_tick_loop)
         self.root.after(600000, self.egg_laying_loop) 
         self.root.after(120000, self.berry_spawner_loop) 
+        self.root.after(90000, self.megastone_spawner_loop)
         self.root.mainloop()
+
+    def megastone_spawner_loop(self):
+        self.active_megastones = [m for m in self.active_megastones if m.current_state != 'exiting']
+        if len(self.active_megastones) == 0 and random.randint(1, 100) <= 15:
+            base_dir = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            def remove_stone(s):
+                if s in self.active_megastones:
+                    self.active_megastones.remove(s)
+            stone = InteractiveMegastone(self.root, base_dir, self.get_all_pets, None)
+            stone.on_destroy = lambda: remove_stone(stone)
+            self.active_megastones.append(stone)
+        self.root.after(random.randint(180000, 360000), self.megastone_spawner_loop)
 
     def berry_spawner_loop(self):
         if not self.save_mgr.data.get("settings", {}).get("allow_berries", True):
@@ -286,10 +300,20 @@ class GameController:
         self.spawn_pool_weights = []
         self.evo_parents = {}
         self.species_flying_status = {}
+        self.mega_forms = {}
+        self.mega_to_base = {}
         
         all_available = [d for d in os.listdir(self.pets_directory) if os.path.isdir(os.path.join(self.pets_directory, d))]
         
-        for species in all_available:
+        for species in sorted(all_available):
+            if species.endswith("_mega"):
+                base_sp = species[:-5]
+                self.mega_forms.setdefault(base_sp, []).append(species)
+                self.mega_to_base[species] = base_sp
+            elif "_mega_" in species:
+                base_sp = species.split("_mega_")[0]
+                self.mega_forms.setdefault(base_sp, []).append(species)
+                self.mega_to_base[species] = base_sp
             config_path = os.path.join(self.pets_directory, species, "config.json")
             try:
                 with open(config_path, "r", encoding="utf-8") as f:
@@ -313,12 +337,15 @@ class GameController:
                 print(f"[!] Error reading config for {species}: {e}")
 
     def get_base_form(self, species):
-        current = species
+        current = self.mega_to_base.get(species, species)
         visited = set()
         while current in self.evo_parents and current not in visited:
             visited.add(current)
             current = self.evo_parents[current]
         return current
+
+    def has_mega_form(self, species):
+        return species in getattr(self, 'mega_forms', {})
 
     def hide_pc_ui(self):
         if len(self.active_instances) == 0 and len(self.wild_instances) == 0:
@@ -361,6 +388,10 @@ class GameController:
             self.btn_alter.pack_forget()
             self.btn_alter.destroy()
             self.btn_alter = None
+        if hasattr(self, 'mega_row') and self.mega_row:
+            self.mega_row.pack_forget()
+            self.mega_row.destroy()
+            self.mega_row = None
 
         if pet:
             from PIL import Image, ImageTk
@@ -399,11 +430,76 @@ class GameController:
             else:
                 self.fly_row.pack_forget()
 
+            if pet.get("mega_unlocked", False):
+                sp = pet["species"]
+                if sp in self.mega_to_base:
+                    self.mega_row = tk.Frame(self.fly_wrapper, bg="#ECF0F1")
+                    self.mega_row.pack(fill=tk.X, pady=(2, 0))
+                    tk.Button(
+                        self.mega_row, text="Revert Mega", font=("Segoe UI", 8, "bold"),
+                        bg="#E74C3C", fg="white", bd=0, pady=2,
+                        command=lambda pid=pet["id"]: self.trigger_mega_evolution(pid, None)
+                    ).pack(fill=tk.X, expand=True)
+                elif sp in self.mega_forms:
+                    megas = self.mega_forms[sp]
+                    self.mega_row = tk.Frame(self.fly_wrapper, bg="#ECF0F1")
+                    self.mega_row.pack(fill=tk.X, pady=(2, 0))
+                    for idx, m_sp in enumerate(megas):
+                        if len(megas) == 1:
+                            lbl = "Mega Evolve"
+                        elif sp == "lucario":
+                            lbl = "Mega" if idx == 0 else "Mega Z"
+                        else:
+                            lbl = "Mega X" if idx == 0 else "Mega Y"
+                        tk.Button(
+                            self.mega_row, text=lbl, font=("Segoe UI", 8, "bold"),
+                            bg="#9B59B6", fg="white", bd=0, pady=2,
+                            command=lambda pid=pet["id"], target=m_sp: self.trigger_mega_evolution(pid, target)
+                        ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0 if idx == 0 else 2, 0))
+
         else:
             if hasattr(self, 'pet_preview_lbl'):
                 self.pet_preview_lbl.config(image="")
             self.everstone_var.set(False)
             self.fly_row.pack_forget()
+
+    def trigger_mega_evolution(self, pet_id, target_mega_species=None):
+        pet_data = next((p for p in self.save_mgr.data["inventory"] if p["id"] == pet_id), None)
+        if not pet_data:
+            return
+
+        current_sp = pet_data["species"]
+        if target_mega_species is None:
+            if current_sp not in self.mega_to_base:
+                return
+            target_sp = self.mega_to_base[current_sp]
+        else:
+            target_sp = target_mega_species
+            for other in self.save_mgr.data["inventory"]:
+                if other["id"] != pet_id and other["species"] in self.mega_to_base:
+                    other_base = self.mega_to_base[other["species"]]
+                    other_inst = next((p for p in self.active_instances + self.overflow_instances if p.pet_data["id"] == other["id"]), None)
+                    if other_inst:
+                        other_inst.swap_form_generic(other_base, ["#FF4DFF", "#00E5FF", "#FFD700", "#FFFFFF"])
+                    else:
+                        other["species"] = other_base
+
+        active_pet = next((p for p in self.active_instances + self.overflow_instances if p.pet_data["id"] == pet_id), None)
+        if active_pet:
+            active_pet.swap_form_generic(target_sp, ["#FF4DFF", "#00E5FF", "#FFD700", "#FFFFFF"])
+        else:
+            pet_data["species"] = target_sp
+
+        self.save_mgr.save_data()
+        self.update_pc_ui()
+
+        shiny_tag = " ★" if pet_data.get("is_shiny", False) else ""
+        target_str = f"{pet_data['species'].capitalize()}{shiny_tag} - lvl.{pet_data['level']}"
+        for idx, val in enumerate(self.combo['values']):
+            if val.startswith(target_str):
+                self.combo.current(idx)
+                self.on_combo_select()
+                break
 
     def trigger_alter_form(self, pet_id):
         active_pet = next((p for p in self.active_instances if p.pet_data["id"] == pet_id), None)

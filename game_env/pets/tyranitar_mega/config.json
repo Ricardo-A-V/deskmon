@@ -1,7 +1,7 @@
 {
     "display_name": "Mega Tyranitar",
     "physics": {
-        "size": 80,
+        "size": 96,
         "movement_speed": 2,
         "is_flying": false,
         "offset_y": 5,
@@ -9,7 +9,20 @@
         "psychic_type": false,
         "fighting_type": false,
         "dark_type": true,
-        "rock_type": true
+        "rock_type": true,
+        "steel_type": false,
+        "normal_type": false,
+        "water_type": false,
+        "ground_type": false,
+        "fairy_type": false,
+        "fire_type": false,
+        "ice_type": false,
+        "electric_type": false,
+        "flying_type": false,
+        "dragon_type": false,
+        "bug_type": false,
+        "grass_type": false,
+        "poison_type": false
     },
     "images": {
         "idle_is_animated": true,
