@@ -25,7 +25,12 @@ class RayquazaDeoxysDuoMechanics:
         return self._duo_normalize(pet.pet_name)
 
     def _duo_normalize(self, name):
-        return name.lower().replace("_", "").replace("-", "").replace(" ", "")
+        s = name.lower()
+        for suf in ("_mega_1", "_mega_2", "_mega", "_gmax"):
+            if s.endswith(suf):
+                s = s[:-len(suf)]
+                break
+        return s.replace("_", "").replace("-", "").replace(" ", "")
 
     def _duo_partner(self, rayquaza):
         if not getattr(rayquaza, "get_all_pets", None):

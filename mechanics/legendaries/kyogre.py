@@ -210,7 +210,7 @@ class KyogreMechanics:
                             target.current_state = 'falling'
                 self.kyogre_targets = []
                 
-                if getattr(self, 'is_flying', False) or self.pet_name.lower().replace("_", "").replace("-", "") == "kyogre":
+                if getattr(self, 'is_flying', False) or self.pet_name.lower().replace("_", "").replace("-", "") in ("kyogre", "kyogremega"):
                     # MATHEMATICAL FIX: Explicitly recalculate PC height percentage
                     pct = self.pet_data.get("flying_height_pct", 3.0)
                     max_offset = self.v_height - self.size_h

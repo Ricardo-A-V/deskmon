@@ -29,8 +29,8 @@ class GameController:
         self.root.overrideredirect(True)
         self.root.attributes('-topmost', True)
         
-        # Increased height from 205 to 250 to accommodate the search bar without squeezing
-        w, h = 280, 220 
+        # Increased height to accommodate search bar, fly slider, mega row, and bottom buttons
+        w, h = 280, 256 
         screen_w = self.root.winfo_screenwidth()
         self.root.geometry(f"{w}x{h}+{screen_w - w - 20}+20")
 
@@ -72,6 +72,9 @@ class GameController:
         
         btn_settings = tk.Button(header_frame, text="⚙", font=("Segoe UI", 8, "bold"), bg="#7F8C8D", fg="white", bd=0, width=3, command=self.open_settings_menu)
         btn_settings.pack(side=tk.RIGHT, padx=(0,2))
+
+        btn_inventory = tk.Button(header_frame, text="🎒", font=("Segoe UI", 8, "bold"), bg="#7F8C8D", fg="white", bd=0, width=3, command=self.open_inventory_menu)
+        btn_inventory.pack(side=tk.RIGHT, padx=(0,2))
 
         self.empty_frame = tk.Frame(self.root, bg=bg_main)
         btn_new_adv = tk.Button(self.empty_frame, text="Start New Adventure", font=("Segoe UI", 12, "bold"), bg="#E74C3C", fg="white", bd=0, pady=10, command=self.confirm_reset)
@@ -178,6 +181,7 @@ class GameController:
         self.discord_rpc.update_loop(self.root)
 
         self.build_spawn_pool()
+        self.revert_all_megas_to_base()
         self.combo.bind("<<ComboboxSelected>>", self.on_combo_select)
         self.update_pc_ui()
         self.restore_active_pets()
@@ -189,16 +193,22 @@ class GameController:
         self.root.after(90000, self.megastone_spawner_loop)
         self.root.mainloop()
 
+    def spawn_megastone(self, spawn_from_sky=False):
+        base_dir = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        def remove_stone(s):
+            if s in self.active_megastones:
+                self.active_megastones.remove(s)
+        stone = InteractiveMegastone(
+            self.root, base_dir, self.get_all_pets, None,
+            game_controller_ref=self, spawn_from_sky=spawn_from_sky
+        )
+        stone.on_destroy = lambda: remove_stone(stone)
+        self.active_megastones.append(stone)
+
     def megastone_spawner_loop(self):
         self.active_megastones = [m for m in self.active_megastones if m.current_state != 'exiting']
         if len(self.active_megastones) == 0 and random.randint(1, 100) <= 15:
-            base_dir = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            def remove_stone(s):
-                if s in self.active_megastones:
-                    self.active_megastones.remove(s)
-            stone = InteractiveMegastone(self.root, base_dir, self.get_all_pets, None)
-            stone.on_destroy = lambda: remove_stone(stone)
-            self.active_megastones.append(stone)
+            self.spawn_megastone(spawn_from_sky=False)
         self.root.after(random.randint(180000, 360000), self.megastone_spawner_loop)
 
     def berry_spawner_loop(self):
@@ -344,6 +354,74 @@ class GameController:
             current = self.evo_parents[current]
         return current
 
+    def revert_all_megas_to_base(self):
+        changed = False
+        for p in self.save_mgr.data.get("inventory", []):
+            sp = p.get("species")
+            if sp in self.mega_to_base:
+                p["species"] = self.mega_to_base[sp]
+                changed = True
+        if changed:
+            self.save_mgr.save_data()
+
+    def add_megastone_to_inventory(self, delta=1):
+        items = self.save_mgr.data.setdefault("items", {"megastones": 0})
+        items["megastones"] = max(0, items.get("megastones", 0) + delta)
+        self.save_mgr.save_data()
+        self.refresh_inventory_ui()
+
+    def refresh_inventory_ui(self):
+        if hasattr(self, 'inv_count_lbl') and self.inv_count_lbl.winfo_exists():
+            count = self.save_mgr.data.get("items", {}).get("megastones", 0)
+            self.inv_count_lbl.config(text=f"Megastone x{count}")
+        if hasattr(self, 'inv_stone_btn') and self.inv_stone_btn.winfo_exists():
+            count = self.save_mgr.data.get("items", {}).get("megastones", 0)
+            self.inv_stone_btn.config(state=tk.NORMAL if count > 0 else tk.DISABLED)
+
+    def use_megastone_from_inventory(self):
+        count = self.save_mgr.data.get("items", {}).get("megastones", 0)
+        if count <= 0:
+            return
+        self.add_megastone_to_inventory(-1)
+        self.spawn_megastone(spawn_from_sky=True)
+
+    def open_inventory_menu(self):
+        if hasattr(self, 'inventory_window') and self.inventory_window.winfo_exists():
+            self.inventory_window.focus()
+            self.refresh_inventory_ui()
+            return
+
+        self.inventory_window = tk.Toplevel(self.root)
+        self.inventory_window.title("Inventory")
+        self.inventory_window.geometry("210x140")
+        self.inventory_window.attributes('-topmost', True)
+        self.inventory_window.config(bg="#ECF0F1")
+
+        container = tk.Frame(self.inventory_window, bg="#ECF0F1")
+        container.pack(fill=tk.BOTH, expand=True, padx=15, pady=12)
+
+        base_dir = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        stone_path = os.path.join(base_dir, "game_env", "ui", "Megastone.png")
+        try:
+            from PIL import Image, ImageTk
+            raw = Image.open(stone_path).convert("RGBA").resize((48, 48), Image.Resampling.NEAREST)
+            self.inv_stone_img = ImageTk.PhotoImage(raw)
+            self.inv_stone_btn = tk.Button(
+                container, image=self.inv_stone_img, bg="#FFFFFF", bd=1, relief=tk.RAISED,
+                cursor="hand2", command=self.use_megastone_from_inventory
+            )
+        except Exception:
+            self.inv_stone_btn = tk.Button(
+                container, text="Megastone", bg="#9B59B6", fg="white", bd=0, pady=6,
+                command=self.use_megastone_from_inventory
+            )
+        self.inv_stone_btn.pack(pady=(4, 6))
+
+        self.inv_count_lbl = tk.Label(container, text="", font=("Segoe UI", 9, "bold"), bg="#ECF0F1", fg="#2C3E50")
+        self.inv_count_lbl.pack()
+        tk.Label(container, text="(Click to drop on screen)", font=("Segoe UI", 7), bg="#ECF0F1", fg="#7F8C8D").pack()
+        self.refresh_inventory_ui()
+
     def has_mega_form(self, species):
         return species in getattr(self, 'mega_forms', {})
 
@@ -378,7 +456,11 @@ class GameController:
         target_level = int(parts[1])
         
         matches = [p for p in self.save_mgr.data["inventory"] if p["species"] == target_species and p["level"] == target_level and p.get("is_shiny", False) == is_shiny_spawn and not p.get("is_egg", False)]
-        return matches[0] if matches else None
+        if not matches:
+            return None
+        active_ids = {inst.pet_data["id"] for inst in self.active_instances + self.overflow_instances}
+        matches.sort(key=lambda p: (p["id"] in active_ids, p.get("mega_unlocked", False)), reverse=True)
+        return matches[0]
 
     def on_combo_select(self, event=None):
         pet = self.get_selected_pet()
@@ -388,10 +470,14 @@ class GameController:
             self.btn_alter.pack_forget()
             self.btn_alter.destroy()
             self.btn_alter = None
-        if hasattr(self, 'mega_row') and self.mega_row:
-            self.mega_row.pack_forget()
-            self.mega_row.destroy()
-            self.mega_row = None
+
+        new_mega_key = (pet["id"], pet["species"], pet.get("mega_unlocked", False)) if pet else None
+        if getattr(self, '_mega_row_key', None) != new_mega_key:
+            if hasattr(self, 'mega_row') and self.mega_row:
+                self.mega_row.pack_forget()
+                self.mega_row.destroy()
+                self.mega_row = None
+            self._mega_row_key = None
 
         if pet:
             from PIL import Image, ImageTk
@@ -430,9 +516,10 @@ class GameController:
             else:
                 self.fly_row.pack_forget()
 
-            if pet.get("mega_unlocked", False):
+            if pet.get("mega_unlocked", False) and getattr(self, '_mega_row_key', None) != new_mega_key:
                 sp = pet["species"]
                 if sp in self.mega_to_base:
+                    self._mega_row_key = new_mega_key
                     self.mega_row = tk.Frame(self.fly_wrapper, bg="#ECF0F1")
                     self.mega_row.pack(fill=tk.X, pady=(2, 0))
                     tk.Button(
@@ -441,6 +528,7 @@ class GameController:
                         command=lambda pid=pet["id"]: self.trigger_mega_evolution(pid, None)
                     ).pack(fill=tk.X, expand=True)
                 elif sp in self.mega_forms:
+                    self._mega_row_key = new_mega_key
                     megas = self.mega_forms[sp]
                     self.mega_row = tk.Frame(self.fly_wrapper, bg="#ECF0F1")
                     self.mega_row.pack(fill=tk.X, pady=(2, 0))
@@ -484,22 +572,39 @@ class GameController:
                     else:
                         other["species"] = other_base
 
+        def finish_mega_ui():
+            self.save_mgr.save_data()
+            self.update_pc_ui()
+
+            shiny_tag = " ★" if pet_data.get("is_shiny", False) else ""
+            target_str = f"{pet_data['species'].capitalize()}{shiny_tag} - lvl.{pet_data['level']}"
+            found = False
+            for idx, val in enumerate(self.combo['values']):
+                if val.startswith(target_str):
+                    self.combo.current(idx)
+                    self.on_combo_select()
+                    found = True
+                    break
+            if not found and self.search_var.get().strip():
+                self.search_var.set("")
+                for idx, val in enumerate(self.combo['values']):
+                    if val.startswith(target_str):
+                        self.combo.current(idx)
+                        self.on_combo_select()
+                        break
+
         active_pet = next((p for p in self.active_instances + self.overflow_instances if p.pet_data["id"] == pet_id), None)
         if active_pet:
+            if target_mega_species is not None:
+                if getattr(active_pet, '_mega_animating', False):
+                    return
+                active_pet.animate_mega_evolution(target_sp, on_complete=finish_mega_ui)
+                return
             active_pet.swap_form_generic(target_sp, ["#FF4DFF", "#00E5FF", "#FFD700", "#FFFFFF"])
         else:
             pet_data["species"] = target_sp
 
-        self.save_mgr.save_data()
-        self.update_pc_ui()
-
-        shiny_tag = " ★" if pet_data.get("is_shiny", False) else ""
-        target_str = f"{pet_data['species'].capitalize()}{shiny_tag} - lvl.{pet_data['level']}"
-        for idx, val in enumerate(self.combo['values']):
-            if val.startswith(target_str):
-                self.combo.current(idx)
-                self.on_combo_select()
-                break
+        finish_mega_ui()
 
     def trigger_alter_form(self, pet_id):
         active_pet = next((p for p in self.active_instances if p.pet_data["id"] == pet_id), None)
@@ -850,9 +955,14 @@ class GameController:
         self.update_pc_ui()
 
     def on_pet_removed(self, pet_instance):
+        if not getattr(pet_instance, 'is_wild', False):
+            sp = pet_instance.pet_data.get("species")
+            if sp in self.mega_to_base:
+                pet_instance.pet_data["species"] = self.mega_to_base[sp]
         if pet_instance in self.active_instances:
             self.active_instances.remove(pet_instance)
             self.sync_save_state()
+            self.update_pc_ui()
             if len(self.active_instances) == 0 and len(self.wild_instances) == 0:
                 self.show_pc_ui()
         elif pet_instance in self.wild_instances:
@@ -990,6 +1100,7 @@ class GameController:
     def exit_game(self):
         if hasattr(self, 'active_toy') and self.active_toy:
             self.active_toy.destroy()
+        self.revert_all_megas_to_base()
         self.sync_save_state()
         sys.exit()
 

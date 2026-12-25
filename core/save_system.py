@@ -16,6 +16,9 @@ class SaveManager:
         self.default_data = {
             "inventory": [],
             "active_pets": [],
+            "items": {
+                "megastones": 0
+            },
             "settings": {
                 "allow_wild": True,
                 "allow_breeding": True
@@ -47,6 +50,8 @@ class SaveManager:
                         p.setdefault("xp_boost_expiry", 0)
                             
                     data.setdefault("active_pets", [])
+                    data.setdefault("items", {"megastones": 0})
+                    data["items"].setdefault("megastones", 0)
                     data.setdefault("settings", {"allow_wild": True, "allow_breeding": True})
                     
                     if "flying_height_pct" in data.get("settings", {}):
@@ -74,6 +79,7 @@ class SaveManager:
                 "flying_height_pct": 3.0, "xp_boost_expiry": 0
             }],
             "active_pets": [],
+            "items": {"megastones": 0},
             "settings": {"allow_wild": True, "allow_breeding": True}
         }
         self.save_data()

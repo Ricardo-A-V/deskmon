@@ -9,7 +9,7 @@ class DiancieMechanics:
         if hasattr(self, 'is_global_mechanic_active') and self.is_global_mechanic_active(): return
 
         name = self.pet_name.lower().replace("_", "").replace("-", "")
-        if name not in ["diancie", "diancie1"]: return
+        if name not in ["diancie", "diancie1", "dianciemega"]: return
 
         self.diancie_cooldown = 120000
         self.current_state = 'diancie_charging'

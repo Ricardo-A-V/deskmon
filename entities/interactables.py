@@ -548,7 +548,7 @@ class InteractiveBerry(InteractivePokeball):
 
 
 class InteractiveMegastone(InteractiveBerry):
-    def __init__(self, parent_root, base_dir, get_pets_callback, on_destroy_callback):
+    def __init__(self, parent_root, base_dir, get_pets_callback, on_destroy_callback, game_controller_ref=None, spawn_from_sky=False):
         self.window = tk.Toplevel(parent_root)
         self.window.title("Megastone")
         self.window.overrideredirect(True)
@@ -563,6 +563,7 @@ class InteractiveMegastone(InteractiveBerry):
         self.get_pets = get_pets_callback
         self.on_destroy = on_destroy_callback
         self.base_dir = base_dir
+        self.game_controller = game_controller_ref
 
         self.size = 38
         self.offset_y = -6
@@ -574,7 +575,7 @@ class InteractiveMegastone(InteractiveBerry):
         self.default_floor_y = (self.v_y + self.v_height) - self.size - self.offset_y
         self.floor_y = self.default_floor_y
 
-        spawn_edge = random.choice(['left', 'right', 'top'])
+        spawn_edge = 'top' if spawn_from_sky else random.choice(['left', 'right', 'top'])
         if spawn_edge == 'left':
             self.x = self.v_x - self.size
             self.y = random.randint(self.v_y, self.v_y + self.v_height // 2)
@@ -588,7 +589,7 @@ class InteractiveMegastone(InteractiveBerry):
         else:
             self.x = random.randint(self.v_x, self.v_x + self.v_width - self.size)
             self.y = self.v_y - self.size
-            self.v_x_velocity = random.uniform(-15.0, 15.0)
+            self.v_x_velocity = random.uniform(-12.0, 12.0)
             self.v_y_velocity = 5.0
 
         self.current_state = 'thrown'
@@ -613,10 +614,48 @@ class InteractiveMegastone(InteractiveBerry):
         self.canvas.bind("<ButtonPress-1>", self.on_drag_start)
         self.canvas.bind("<B1-Motion>", self.on_drag_motion)
         self.canvas.bind("<ButtonRelease-1>", self.on_drag_release)
-        self.canvas.bind("<ButtonRelease-3>", lambda e: self.destroy())
+        self.canvas.bind("<ButtonRelease-3>", lambda e: self.store_in_inventory())
         self.keep_on_top()
         self.animate_loop()
         self.physics_loop()
+
+    def on_drag_release(self, event):
+        was_dragging = getattr(self, 'is_dragging', False)
+        super().on_drag_release(event)
+        if was_dragging and self.game_controller:
+            stone_cx = self.x + self.size / 2
+            stone_cy = self.y + self.size / 2
+            for p in self.get_pets():
+                if p.is_wild or getattr(p, 'is_egg', False) or p.current_state == 'exiting':
+                    continue
+                if not p.pet_data.get("mega_unlocked", False) and self.game_controller.has_mega_form(p.pet_name):
+                    p_cx = p.x + p.size_w / 2
+                    p_cy = p.y + p.size_h / 2
+                    dist = math.sqrt((p_cx - stone_cx) ** 2 + (p_cy - stone_cy) ** 2)
+                    if dist < max(p.size_w, p.size_h) * 0.65:
+                        p.unlock_mega_with_stone(self)
+                        return
+
+    def store_in_inventory(self):
+        if self.current_state == 'exiting':
+            return
+        self.current_state = 'exiting'
+        if self.game_controller:
+            self.game_controller.add_megastone_to_inventory(1)
+        self._shrink_step([28, 18, 8], 0)
+
+    def _shrink_step(self, sizes, idx):
+        if idx >= len(sizes):
+            self.destroy()
+            return
+        s = sizes[idx]
+        try:
+            shrunk = self.base_img.resize((s, s), Image.Resampling.NEAREST)
+            self.tk_image = ImageTk.PhotoImage(shrunk)
+            self.canvas.itemconfig(self.canvas_image_id, image=self.tk_image)
+            self.window.after(25, lambda: self._shrink_step(sizes, idx + 1))
+        except Exception:
+            self.destroy()
 
 
 class BubbleProjectile:

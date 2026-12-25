@@ -427,6 +427,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             self.schedule_loop(2000, self.keep_on_top)
 
     def on_drag_start(self, event):
+        if getattr(self, '_mega_animating', False) or self.current_state == 'mega_evolving': return
         if self.current_state in ['exiting', 'falling_pokeball', 'falling_egg', 'spawning_wild', 'despawning_wild', 'celebi_frozen', 'cresselia_blessing', 'lake_rotating', 'diancie_frozen', 'magearna_victim', 'zeraora_victim_flying', 'zeraora_victim_paralyzed', 'zeraora_victim_vibrate', 'zeraora_victim_paralyzed_fall', 'zarude_victim_grabbed', 'zarude_victim_thrown']: return
         if self.current_state.startswith('zeraora_victim'): return
 
@@ -1961,6 +1962,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
 
     def handle_right_click(self, event):
         if self.is_egg: return
+        if getattr(self, '_mega_animating', False) or self.current_state == 'mega_evolving': return
         if getattr(self, 'is_being_caught', False): return
         if self.current_state not in ['exiting', 'evolving_start', 'evolving_finish', 'despawning_wild', 'diancie_frozen']:
             self.is_being_caught = True
@@ -2550,6 +2552,10 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             'kyogre_groudon_final_loss',
             'kyogre_groudon_final_return',
         ) or getattr(self, '_duo_final_returning', False) or getattr(self, '_kg_final_returning', False):
+            return
+        if getattr(self, '_mega_animating', False) or self.current_state == 'mega_evolving':
+            self.update_position()
+            self.schedule_loop(50, self.physics_loop)
             return
         if not getattr(self, 'is_egg', False) and hasattr(self, 'canvas'):
             self.canvas.delete('effect')
@@ -3366,7 +3372,12 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         self.ub_cooldown = max(0, getattr(self, 'ub_cooldown', 0) - 1)
 
         # CENTRALIZED ALLOCATION: Extracted and evaluated once per tick for all legendary mechanics.
-        normalized_name = self.pet_name.lower().replace("_", "").replace("-", "")
+        raw_norm = self.pet_name.lower()
+        for suf in ("_mega_1", "_mega_2", "_mega", "_gmax"):
+            if raw_norm.endswith(suf):
+                raw_norm = raw_norm[:-len(suf)]
+                break
+        normalized_name = raw_norm.replace("_", "").replace("-", "")
 
         allow_moves = self.game_controller.save_mgr.data.get('settings', {}).get('allow_moves', True) if getattr(self, 'game_controller', None) else True
         if allow_moves:
@@ -3435,7 +3446,6 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                     return
 
             # --- EXCLUSIVE MECHANIC: LEGENDARY REGIS ---
-            normalized_name = self.pet_name.lower().replace("_", "").replace("-", "")
             # The string "regigigas" must be explicitly present to grant FSM entry
             if normalized_name in ["regirock", "regice", "registeel", "regieleki", "regidrago", "regigigas"] and getattr(self, 'regi_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
                 if random.randint(1, 1000) <= 8:
@@ -3549,7 +3559,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                     return
 
             # --- EXCLUSIVE MECHANIC: CROSS SCREEN DASH (LATIOS/LATIAS) ---
-            if self.pet_name.lower().replace("_", "").replace("-", "") in ["latios", "latias"] and getattr(self, 'lati_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active(ignore_lati=True):
+            if normalized_name in ["latios", "latias"] and getattr(self, 'lati_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active(ignore_lati=True):
                 if random.randint(1, 1000) <= 8:
                     self.lati_cooldown = self.get_legendary_cooldown(72000) 
                     self.current_state = 'lati_channeling'
@@ -3851,7 +3861,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                     return
 
            # --- EXCLUSIVE MECHANIC: RAYQUAZA'S EMERALD CYCLONE ---
-            if self.pet_name.lower().replace("_", "").replace("-", "") == "rayquaza" and self.rayquaza_cooldown == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
+            if normalized_name == "rayquaza" and self.rayquaza_cooldown == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
                 if random.randint(1, 1000) <= 8: 
                     if getattr(self, 'rayquaza_deoxys_cooldown', 0) == 0 and self.start_rayquaza_deoxys_duo():
                         return
@@ -3900,12 +3910,12 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                     return
 
             # --- EXCLUSIVE MECHANIC: KYOGRE/GROUDON PRIMAL DUEL ---
-            if self.pet_name.lower().replace("_", "").replace("-", "") in ("kyogre", "groudon") and getattr(self, 'kyogre_groudon_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
+            if normalized_name in ("kyogre", "groudon") and getattr(self, 'kyogre_groudon_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
                 if random.randint(1, 1000) <= 8 and self.start_kyogre_groudon_duo():
                     return
 
             # --- EXCLUSIVE MECHANIC: GROUDON'S EARTHQUAKE ---
-            if self.pet_name.lower().replace("_", "").replace("-", "") == "groudon" and self.groudon_cooldown == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
+            if normalized_name == "groudon" and self.groudon_cooldown == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
                 if random.randint(1, 1000) <= 8: 
                     self.groudon_cooldown = self.get_legendary_cooldown(108000) # 1.5 hours
                     self.current_state = 'groudon_channeling'
@@ -3917,7 +3927,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                     return
 
             # --- EXCLUSIVE MECHANIC: KYOGRE'S DELUGE ---
-            if self.pet_name.lower().replace("_", "").replace("-", "") == "kyogre" and self.kyogre_cooldown == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
+            if normalized_name == "kyogre" and self.kyogre_cooldown == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
                 if random.randint(1, 1000) <= 8: 
                     if getattr(self, 'get_all_pets', None):
                         excluded_states = ['exiting', 'dragged', 'mewtwo_victim', 'burning', 'deluge_float', 'evolving_start', 'evolving_finish', 'spawning_wild', 'despawning_wild', 'falling_pokeball', 'falling_egg']
@@ -3961,7 +3971,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                             return
 
             # --- EXCLUSIVE MECHANIC: MEWTWO'S PSYCHIC VORTEX ---
-            if self.pet_name.lower().replace("_", "").replace("-", "") == "mewtwo" and self.mewtwo_cooldown == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
+            if normalized_name == "mewtwo" and self.mewtwo_cooldown == 0 and self.current_state in ['idle', 'walking'] and not self.is_global_mechanic_active():
                 if random.randint(1, 1000) <= 8: 
                     if getattr(self, 'get_all_pets', None):
                     
@@ -4543,12 +4553,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                         stone_cy = stone.y + stone.size / 2
                         dist = math.sqrt((my_cx - stone_cx)**2 + (my_cy - stone_cy)**2)
                         if dist < max(self.size_w, self.size_h) * 0.6:
-                            self.pet_data["mega_unlocked"] = True
-                            stone.destroy()
-                            self.play_shiny_sound()
-                            self.show_alter_form_vfx(["#FF4DFF", "#00E5FF", "#FFD700", "#FFFFFF"])
-                            self.game_controller.save_mgr.save_data()
-                            self.game_controller.on_combo_select()
+                            self.unlock_mega_with_stone(stone)
                             break
 
         if self.is_flying and self.current_state not in ['socializing', 'attacking', 'eating']:
@@ -4557,6 +4562,14 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             
         self.update_position()
         self.schedule_loop(50, self.physics_loop)
+
+    def unlock_mega_with_stone(self, stone):
+        self.pet_data["mega_unlocked"] = True
+        stone.destroy()
+        self.play_shiny_sound()
+        self.show_alter_form_vfx(["#FF4DFF", "#00E5FF", "#FFD700", "#FFFFFF"])
+        self.game_controller.save_mgr.save_data()
+        self.game_controller.on_combo_select()
 
     def _fsm_legendary_bounce(self):
         self.v_y_velocity += 1.5 
@@ -4602,7 +4615,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             func(*args)
         return self.window.after(int(delay * multiplier), wrapper)
     
-    def swap_form_generic(self, target_species, vfx_colors=None):
+    def swap_form_generic(self, target_species, vfx_colors=None, show_vfx=True):
         self.pet_name = target_species
         self.pet_data["species"] = target_species
         
@@ -4657,6 +4670,8 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
 
                 new_w = int(physics.get("size", 64) * size_mult)
                 new_h = int(physics.get("size", 64) * size_mult)
+                self.base_size_w = new_w
+                self.base_size_h = new_h
                 if new_w != self.size_w or new_h != self.size_h:
                     self.y += (self.size_h - new_h)
                     self.x += (self.size_w - new_w) // 2
@@ -4686,12 +4701,275 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         )
         
         if self.current_state != 'dragged':
-            self.current_state = 'falling'
-        self.play_shiny_sound()
-        if vfx_colors:
-            self.show_alter_form_vfx(vfx_colors)
-        else:
-            self.show_alter_form_vfx()
+            if getattr(self, 'is_flying', False):
+                if self.current_state == 'ascending':
+                    self.floor_y = self.y
+                else:
+                    self.floor_y = self.target_floor_y
+                    self.y = self.target_floor_y
+                    self.v_y_velocity = 0.0
+                    self.current_state = 'idle'
+                    self.update_position()
+            else:
+                if abs(self.y - self.default_floor_y) <= 6:
+                    self.y = self.default_floor_y
+                    self.floor_y = self.default_floor_y
+                    self.v_y_velocity = 0.0
+                    self.current_state = 'idle'
+                    self.update_position()
+                else:
+                    self.current_state = 'falling'
+        if show_vfx:
+            self.play_shiny_sound()
+            if vfx_colors:
+                self.show_alter_form_vfx(vfx_colors)
+            else:
+                self.show_alter_form_vfx()
+
+    def animate_mega_evolution(self, target_species, on_complete=None):
+        """3-phase pixel-art Mega Evolution VFX: pixel sphere -> pixel cracks -> shatter explosion + swap."""
+        if getattr(self, '_mega_animating', False) or getattr(self, 'current_state', 'exiting') == 'exiting':
+            return
+        self._mega_animating = True
+        was_ascending = (self.current_state == 'ascending')
+        self.current_state = 'mega_evolving'
+        self.v_x_velocity = 0.0
+        self.v_y_velocity = 0.0
+
+        from PIL import Image, ImageTk, ImageDraw
+
+        px_scale = 4
+        pad = 92
+        ov_w = ((max(self.size_w, self.size_h) + pad * 2) // px_scale) * px_scale
+        ov_h = ov_w
+        gw = ov_w // px_scale
+        gh = ov_h // px_scale
+        gcx = gw // 2
+        gcy = gh // 2
+
+        ov_win = tk.Toplevel(self.window.master)
+        ov_win.title("VFX_Mega")
+        ov_win.overrideredirect(True)
+        ov_win.attributes('-topmost', True)
+        CHROMA = '#00FF00'
+        ov_win.config(bg=CHROMA)
+        try:
+            ov_win.wm_attributes('-transparentcolor', CHROMA)
+        except tk.TclError:
+            pass
+
+        def sync_overlay_pos():
+            ox = int(self.x + self.size_w / 2 - ov_w / 2)
+            oy = int(self.y + self.size_h / 2 - ov_h / 2)
+            ov_win.geometry(f"{ov_w}x{ov_h}+{ox}+{oy}")
+            try:
+                ov_win.attributes('-topmost', True)
+                ov_win.lift(self.window)
+            except Exception:
+                ov_win.lift()
+
+        sync_overlay_pos()
+        if HAS_WIN32:
+            try:
+                hwnd = win32gui.GetParent(ov_win.winfo_id())
+                ex_style = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
+                win32gui.SetWindowLong(hwnd, win32con.GWL_EXSTYLE, ex_style | win32con.WS_EX_TRANSPARENT | win32con.WS_EX_LAYERED)
+            except Exception:
+                pass
+        ov_canvas = tk.Canvas(ov_win, width=ov_w, height=ov_h, bg=CHROMA, highlightthickness=0)
+        ov_canvas.pack()
+        ov_img_id = ov_canvas.create_image(ov_w // 2, ov_h // 2, anchor=tk.CENTER)
+
+        palette = [
+            (255, 77, 255, 255),
+            (0, 229, 255, 255),
+            (255, 215, 0, 255),
+            (124, 77, 255, 255),
+            (255, 110, 199, 255),
+            (255, 255, 255, 255),
+        ]
+        # Radius in grid texels: 0.56 * max(size) ensures full coverage of the sprite
+        sphere_gr = max(self.size_w, self.size_h) * 0.56 / px_scale
+
+        inward_particles = []
+        for i in range(28):
+            ang = (2 * math.pi * i) / 28.0 + random.uniform(-0.15, 0.15)
+            dist = sphere_gr + random.uniform(7, 18)
+            inward_particles.append({
+                'ang': ang,
+                'dist': dist,
+                'speed': random.uniform(0.8, 1.4),
+                'spin': random.uniform(0.10, 0.18),
+                'size': random.choice([1, 2]),
+                'color': random.choice(palette),
+            })
+
+        shards = []
+        burst_particles = []
+        shockwave_gr = [sphere_gr * 0.6]
+        state = {'phase': 0, 'tick': 0, 'tk_ref': None}
+
+        def draw_pixel_circle(draw, cx0, cy0, r, fill=None, outline=None):
+            ri = max(1, int(round(r)))
+            if fill is not None:
+                for dy in range(-ri, ri + 1):
+                    for dx in range(-ri, ri + 1):
+                        if dx * dx + dy * dy <= ri * ri:
+                            px, py = cx0 + dx, cy0 + dy
+                            if 0 <= px < gw and 0 <= py < gh:
+                                draw.point((px, py), fill=fill)
+            if outline is not None:
+                for dy in range(-ri, ri + 1):
+                    for dx in range(-ri, ri + 1):
+                        d2 = dx * dx + dy * dy
+                        if (ri - 1) * (ri - 1) < d2 <= ri * ri:
+                            px, py = cx0 + dx, cy0 + dy
+                            if 0 <= px < gw and 0 <= py < gh:
+                                draw.point((px, py), fill=outline)
+
+        def finish_anim():
+            self._mega_animating = False
+            try:
+                if ov_win.winfo_exists():
+                    ov_win.destroy()
+            except Exception:
+                pass
+            if on_complete:
+                on_complete()
+
+        def step():
+            if getattr(self, 'current_state', 'exiting') == 'exiting' or not ov_win.winfo_exists():
+                finish_anim()
+                return
+
+            sync_overlay_pos()
+            frame = Image.new("RGBA", (gw, gh), (0, 255, 0, 255))
+            draw = ImageDraw.Draw(frame)
+
+            t = state['tick']
+            phase = state['phase']
+
+            if phase == 0:
+                prog = min(1.0, t / 24.0)
+                cur_r = sphere_gr * (0.55 + 0.45 * prog)
+
+                if prog > 0.55:
+                    inner_r = cur_r * (0.78 + 0.08 * math.sin(t * 0.6))
+                    fill_col = (224, 247, 250, 255) if prog > 0.85 else (179, 229, 252, 255)
+                    draw_pixel_circle(draw, gcx, gcy, inner_r, fill=fill_col, outline=(255, 255, 255, 255))
+                if prog > 0.20:
+                    ring_col = (0, 229, 255, 255) if t % 4 < 2 else (255, 77, 255, 255)
+                    draw_pixel_circle(draw, gcx, gcy, cur_r, outline=ring_col)
+
+                for p in inward_particles:
+                    p['ang'] += p['spin']
+                    p['dist'] = max(cur_r * 0.85, p['dist'] - p['speed'])
+                    px = int(round(gcx + math.cos(p['ang']) * p['dist']))
+                    py = int(round(gcy + math.sin(p['ang']) * p['dist']))
+                    s = p['size']
+                    draw.rectangle([px, py, px + s - 1, py + s - 1], fill=p['color'])
+
+                state['tick'] += 1
+                if state['tick'] >= 24:
+                    state['phase'] = 1
+                    state['tick'] = 0
+
+            elif phase == 1:
+                sx = random.choice([-1, 0, 1])
+                sy = random.choice([-1, 0, 1])
+                scx, scy = gcx + sx, gcy + sy
+
+                fill_col = (255, 255, 255, 255) if t >= 9 else ((243, 229, 245, 255) if t % 2 == 0 else (224, 247, 250, 255))
+                out_col = (255, 77, 255, 255) if t % 2 == 0 else (0, 229, 255, 255)
+                draw_pixel_circle(draw, scx, scy, sphere_gr, fill=fill_col, outline=out_col)
+
+                num_cracks = min(8, 2 + t // 2)
+                for k in range(num_cracks):
+                    ang = (2 * math.pi * k) / 8.0 + 0.3
+                    mid_r = sphere_gr * 0.5
+                    end_r = sphere_gr * min(1.0, 0.4 + t * 0.06)
+                    mx = int(round(scx + math.cos(ang + 0.25) * mid_r))
+                    my = int(round(scy + math.sin(ang + 0.25) * mid_r))
+                    ex = int(round(scx + math.cos(ang) * end_r))
+                    ey = int(round(scy + math.sin(ang) * end_r))
+                    draw.line([(scx, scy), (mx, my), (ex, ey)], fill=(124, 77, 255, 255), width=1)
+
+                state['tick'] += 1
+                if state['tick'] >= 12:
+                    if was_ascending:
+                        self.current_state = 'ascending'
+                    self.swap_form_generic(target_species, show_vfx=False)
+                    self._mega_animating = False
+                    self.play_shiny_sound()
+
+                    for k in range(14):
+                        ang = (2 * math.pi * k) / 14.0 + random.uniform(-0.15, 0.15)
+                        spd = random.uniform(1.8, 3.3)
+                        shards.append({
+                            'x': gcx + math.cos(ang) * (sphere_gr * 0.5),
+                            'y': gcy + math.sin(ang) * (sphere_gr * 0.5),
+                            'vx': math.cos(ang) * spd,
+                            'vy': math.sin(ang) * spd,
+                            'size': random.choice([2, 3]),
+                            'color': random.choice([(255, 255, 255, 255), (224, 247, 250, 255), (248, 187, 208, 255), (0, 229, 255, 255)]),
+                            'life': random.randint(14, 20),
+                        })
+                    for _ in range(28):
+                        ang = random.uniform(0, 2 * math.pi)
+                        spd = random.uniform(1.5, 3.8)
+                        burst_particles.append({
+                            'x': float(gcx), 'y': float(gcy),
+                            'vx': math.cos(ang) * spd,
+                            'vy': math.sin(ang) * spd,
+                            'size': random.choice([1, 2]),
+                            'color': random.choice(palette),
+                            'life': random.randint(14, 22),
+                        })
+                    state['phase'] = 2
+                    state['tick'] = 0
+
+            else:
+                shockwave_gr[0] += 1.6
+                if t < 10:
+                    ring_col = (255, 255, 255, 255) if t < 4 else (0, 229, 255, 255)
+                    draw_pixel_circle(draw, gcx, gcy, shockwave_gr[0], outline=ring_col)
+
+                alive = 0
+                for sh in shards:
+                    if sh['life'] > 0:
+                        sh['x'] += sh['vx']
+                        sh['y'] += sh['vy']
+                        sh['vx'] *= 0.88
+                        sh['vy'] *= 0.88
+                        sh['life'] -= 1
+                        s = sh['size']
+                        px, py = int(round(sh['x'])), int(round(sh['y']))
+                        draw.rectangle([px, py, px + s - 1, py + s - 1], fill=sh['color'], outline=(124, 77, 255, 255))
+                        alive += 1
+
+                for bp in burst_particles:
+                    if bp['life'] > 0:
+                        bp['x'] += bp['vx']
+                        bp['y'] += bp['vy']
+                        bp['vx'] *= 0.88
+                        bp['vy'] *= 0.88
+                        bp['life'] -= 1
+                        s = bp['size']
+                        px, py = int(round(bp['x'])), int(round(bp['y']))
+                        draw.rectangle([px, py, px + s - 1, py + s - 1], fill=bp['color'])
+                        alive += 1
+
+                state['tick'] += 1
+                if alive == 0 or state['tick'] >= 24:
+                    finish_anim()
+                    return
+
+            upscaled = frame.resize((ov_w, ov_h), Image.Resampling.NEAREST)
+            state['tk_ref'] = ImageTk.PhotoImage(upscaled)
+            ov_canvas.itemconfig(ov_img_id, image=state['tk_ref'])
+            ov_win.after(30, step)
+
+        step()
 
     def manual_alter_form(self):
         name = self.pet_name.lower().replace("_", "").replace("-", "")

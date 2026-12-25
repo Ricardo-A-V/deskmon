@@ -18,7 +18,12 @@ class KyogreGroudonDuoMechanics:
     DODGE_HEIGHT = 230.0
 
     def _kg_name(self, pet):
-        return pet.pet_name.lower().replace("_", "").replace("-", "").replace(" ", "")
+        s = pet.pet_name.lower()
+        for suf in ("_mega_1", "_mega_2", "_mega", "_gmax"):
+            if s.endswith(suf):
+                s = s[:-len(suf)]
+                break
+        return s.replace("_", "").replace("-", "").replace(" ", "")
 
     def _kg_partner(self, kyogre):
         if not getattr(kyogre, "get_all_pets", None):
