@@ -1,6 +1,25 @@
 import random
 
 class ExcavationMechanics:
+    def check_ground_mechanic(self):
+        if getattr(self, 'ground_cooldown', 0) != 0 or self.current_state not in ['idle', 'walking'] or getattr(self, 'climbing_surface', 'floor') != 'floor':
+            return False
+        if random.randint(1, 100) <= 10:
+            self.ground_cooldown = self.get_type_cooldown(18000)
+            self.dig_step = 0
+            self.dig_timer = random.randint(200, 400) # Time underground
+            if getattr(self, 'is_flying', False):
+                ground_y = self.v_y if getattr(self, 'gravity_inverted', False) else self.default_floor_y
+                if abs(self.y - ground_y) > 8:
+                    self.current_state = 'digging_dive'
+                    self.v_y_velocity = 0.0
+                    self.schedule_loop(20, self.physics_loop)
+                    return True
+            self.current_state = 'digging_in'
+            self.schedule_loop(50, self.physics_loop)
+            return True
+        return False
+
     def _fsm_digging_dive(self):
         inverted = getattr(self, 'gravity_inverted', False)
         ground_y = self.v_y if inverted else self.default_floor_y

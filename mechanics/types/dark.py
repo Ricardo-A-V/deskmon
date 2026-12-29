@@ -3,6 +3,38 @@ import math
 import os
 
 class DarkArtsMechanics:
+    def check_dark_mechanic(self):
+        if getattr(self, 'dark_cooldown', 0) != 0 or self.current_state not in ['idle', 'walking'] or getattr(self, 'climbing_surface', 'floor') != 'floor':
+            return False
+        if random.randint(1, 100) <= 10 and getattr(self, 'get_all_pets', None):
+            # FIX: Inject strict height restriction "abs(p.y - self.y) < 80"
+            valid_targets = [
+                p for p in self.get_all_pets()
+                if p != self
+                and p.current_state in ['idle', 'walking']
+                and getattr(p, 'climbing_surface', 'floor') == 'floor'
+                and not getattr(p, 'is_egg', False)
+                and not getattr(p, 'is_dynamaxed', False)
+                and abs(p.x - self.x) < 500
+                and abs(p.y - self.y) < 80
+            ]
+            if valid_targets:
+                target = random.choice(valid_targets)
+                self.dark_cooldown = self.get_type_cooldown(18000)
+                self.current_state = 'dark_dash'
+                self.dark_target = target
+                self.dark_mode = True
+                try: self.window.attributes('-alpha', 0.7)
+                except: pass
+
+                if hasattr(target, 'interrupt_current_state'): target.interrupt_current_state()
+                target.current_state = 'dark_victim_frozen'
+                target.dark_master = self
+
+                self.schedule_loop(50, self.physics_loop)
+                return True
+        return False
+
     def cancel_dark_arts(self):
         self.dark_mode = False
         self.canvas.itemconfig(self.canvas_image_id, state='normal')

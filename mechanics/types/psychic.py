@@ -7,6 +7,56 @@ import math
 import os
 
 class TelekinesisMechanics:
+    def check_psychic_mechanic(self):
+        if getattr(self, 'psychic_cooldown', 0) != 0 or self.current_state not in ['idle', 'walking']:
+            return False
+        if random.randint(1, 100) <= 10: # Probability of activating powers
+            target = None
+            if self.game_controller:
+                # 1. Prioritize attracting Berries (Range of 400 -> 800)
+                for b in getattr(self.game_controller, 'active_berries', []):
+                    if b.current_state not in ['exiting', 'tk_controlled'] and abs(b.x - self.x) < 800:
+                        target = b; break
+                # 2. If there are no berries, look for the Toy (Range of 400 -> 800)
+                if not target and getattr(self.game_controller, 'active_toy', None):
+                    t = self.game_controller.active_toy
+                    if t.current_state not in ['exiting', 'tk_controlled'] and abs(t.x - self.x) < 800:
+                        target = t
+            # 3. If there are no objects, lift another nearby Pokemon (Range of 250 -> 500)
+            if not target and getattr(self, 'get_all_pets', None):
+                valid_pets = [
+                    p for p in self.get_all_pets()
+                    if p != self
+                    and p.current_state in ['idle', 'walking']
+                    and not getattr(p, 'is_egg', False)
+                    and not getattr(p, 'is_dynamaxed', False)
+                    and abs(p.x - self.x) < 500
+                ]
+                if valid_pets: target = random.choice(valid_pets)
+
+            if target:
+                self.current_state = 'tk_channeling'
+                self.tk_target = target
+                self.tk_timer = random.randint(100, 166) # Levitate for 3-5 seconds
+
+                self.tk_orbit_started = False # FIX: Forces orbital phase reset
+
+                target.tk_master = self
+                if hasattr(target, 'interrupt_current_state'): target.interrupt_current_state()
+                target.current_state = 'tk_controlled' if target.__class__.__name__ != 'DesktopPet' else 'tk_lifted'
+                if target.__class__.__name__ == 'DesktopPet':
+                    target.anchored_hwnd = None
+
+                self.schedule_loop(50, self.physics_loop)
+                return True
+        if random.randint(1, 100) <= 10:
+            self.psychic_cooldown = self.get_type_cooldown(18000)
+            self.current_state = 'teleporting_out'
+            self.teleport_step = 1.0
+            self.schedule_loop(50, self.physics_loop)
+            return True
+        return False
+
     def manage_tk_aura(self, canvas, w, h, is_active):
         try:
             if is_active:

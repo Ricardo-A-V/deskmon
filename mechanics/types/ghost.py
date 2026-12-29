@@ -1,6 +1,19 @@
 import random
 
 class GhostMechanics:
+    def check_ghost_mechanic(self):
+        if getattr(self, 'ghost_cooldown', 0) != 0 or getattr(self, 'is_glitching', False):
+            return False
+        if random.randint(1, 100) <= 10: # Approx 1% probability
+            self.ghost_cooldown = self.get_type_cooldown(18000)
+            self.is_glitching = True
+            self.glitch_teleports_left = random.randint(4, 10) # Number of chaotic teleports
+            try: self.window.attributes('-alpha', 0.5) # Lowers opacity to 50%
+            except: pass
+            self.schedule_glitch_teleport()
+            return True
+        return False
+
     def schedule_glitch_teleport(self):
         if not getattr(self, 'is_glitching', False) or self.current_state == 'exiting':
             return

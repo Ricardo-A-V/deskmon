@@ -4123,140 +4123,24 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             if getattr(self, 'steel_type', False) and hasattr(self, 'check_steel_mechanic'): self.check_steel_mechanic()
 
             # --- MECHANIC: DARK TYPE AMBUSH ---
-            if getattr(self, 'dark_type', False) and getattr(self, 'dark_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and getattr(self, 'climbing_surface', 'floor') == 'floor':
-                  if random.randint(1, 100) <= 10: 
-                    if getattr(self, 'get_all_pets', None):
-                        # FIX: Inject strict height restriction "abs(p.y - self.y) < 80"
-                        valid_targets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and getattr(p, 'climbing_surface', 'floor') == 'floor' and not getattr(p, 'is_egg', False) and not getattr(p, 'is_dynamaxed', False) and abs(p.x - self.x) < 500 and abs(p.y - self.y) < 80]
-                        if valid_targets:
-                            target = random.choice(valid_targets)
- 
-                            self.dark_cooldown = self.get_type_cooldown(18000)
-                            self.current_state = 'dark_dash'
-                            self.dark_target = target
-                            self.dark_mode = True
-                            try: self.window.attributes('-alpha', 0.7)
-                            except: pass
-                        
-                            if hasattr(target, 'interrupt_current_state'): target.interrupt_current_state()
-                            target.current_state = 'dark_victim_frozen'
-                            target.dark_master = self
-                        
-                            self.schedule_loop(50, self.physics_loop)
-                            return
+            if getattr(self, 'dark_type', False) and hasattr(self, 'check_dark_mechanic'):
+                if self.check_dark_mechanic(): return
 
             # --- MECHANIC: GROUND TYPE DIG ---
-            if getattr(self, 'ground_type', False) and getattr(self, 'ground_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and getattr(self, 'climbing_surface', 'floor') == 'floor':
-                  if random.randint(1, 100) <= 10: 
-                    self.ground_cooldown = self.get_type_cooldown(18000)
-                    self.dig_step = 0
-                    self.dig_timer = random.randint(200, 400) # Time underground
-                    if getattr(self, 'is_flying', False):
-                        ground_y = self.v_y if getattr(self, 'gravity_inverted', False) else self.default_floor_y
-                        if abs(self.y - ground_y) > 8:
-                            self.current_state = 'digging_dive'
-                            self.v_y_velocity = 0.0
-                            self.schedule_loop(20, self.physics_loop)
-                            return
-                    self.current_state = 'digging_in'
+            if getattr(self, 'ground_type', False) and hasattr(self, 'check_ground_mechanic'):
+                if self.check_ground_mechanic(): return
 
-                    self.schedule_loop(50, self.physics_loop)
-                    return
-        
             # --- MECHANIC: WATER BUBBLE ---
-            if getattr(self, 'water_type', False) and getattr(self, 'water_cooldown', 0) == 0 and self.current_state in ['idle', 'walking']:
-                  if random.randint(1, 100) <= 10: 
-                    if getattr(self, 'get_all_pets', None):
-                        # FIX: Greatly reduced range (150px horizontal, 60px vertical)
-                        valid_targets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and not getattr(p, 'is_egg', False) and not getattr(p, 'is_dynamaxed', False) and abs(p.x - self.x) < 150 and abs(p.y - self.y) < 60]
-                        if valid_targets:
-                            target = random.choice(valid_targets)
- 
-                        
-                            # We fire the animated projectile from our geometric center
-                            self.water_cooldown = self.get_type_cooldown(18000)
-                            def on_bubble_hit(hit_target):
-                                if getattr(hit_target, 'is_dynamaxed', False) or getattr(hit_target, 'current_state', '') in ['digging', 'digging_in', 'digging_out']:
-                                    return
-                                # STRUCTURAL FIX: Prevent FSM corruption if the bubble hits a Dark type
-                                if getattr(hit_target, 'current_state', '').startswith('dark_'):
-                                    hit_target.cancel_dark_arts()
-                                elif getattr(hit_target, 'current_state', '').startswith('mewtwo_'):
-                                    hit_target.cancel_mewtwo_arts()
-                                elif getattr(hit_target, 'current_state', '') == 'burning':
-                                    if hasattr(hit_target, 'interrupt_current_state'): hit_target.interrupt_current_state()
-                                elif getattr(hit_target, 'current_state', '') == 'hooh_channeling':
-                                    hit_target.cancel_hooh_arts()
-                                elif getattr(hit_target, 'current_state', '') in ['lugia_channeling', 'lugia_dash']:
-                                    hit_target.cancel_lugia_arts()
-                                
-                                if hasattr(hit_target, 'interrupt_current_state'): hit_target.interrupt_current_state()
-                                hit_target.current_state = 'bubbled'
-                                hit_target.bubble_max_time = random.randint(130, 200) 
-                                hit_target.bubble_timer = hit_target.bubble_max_time
-                                hit_target.anchored_hwnd = None
-                        
-                            BubbleProjectile(self.window.master, self.base_dir, self.x + self.size_w/2, self.y + self.size_h/2, target, on_bubble_hit)
-                        
-                            # The Pokemon throwing the bubble makes a small summoning jump
-                            self.current_state = 'jumping_arc'
-                            self.jump_target_y = self.floor_y
-                            self.v_y_velocity = 4.0 if getattr(self, 'gravity_inverted', False) else -4.0
-                            self.schedule_loop(50, self.physics_loop)
-                            return
+            if getattr(self, 'water_type', False) and hasattr(self, 'check_water_mechanic'):
+                if self.check_water_mechanic(): return
 
             # --- INTERFERENCE PHASE FOR GHOSTS (SCREEN WRAP) ---
-            if getattr(self, 'ghost_type', False) and getattr(self, 'ghost_cooldown', 0) == 0 and not getattr(self, 'is_glitching', False):
-                  if random.randint(1, 100) <= 10: # Approx 1% probability
-                    self.ghost_cooldown = self.get_type_cooldown(18000)
-                    self.is_glitching = True
-                    self.glitch_teleports_left = random.randint(4, 10) # Number of chaotic teleports
-                    try: self.window.attributes('-alpha', 0.5) # Lowers opacity to 50%
-                    except: pass
-                    self.schedule_glitch_teleport()
-        
-            if getattr(self, 'psychic_type', False) and getattr(self, 'psychic_cooldown', 0) == 0 and self.current_state in ['idle', 'walking']:
-                  if random.randint(1, 100) <= 10: # Probability of activating powers
-                    target = None
-                    if self.game_controller:
-                        # 1. Prioritize attracting Berries (Range of 400 -> 800)
-                        for b in getattr(self.game_controller, 'active_berries', []):
-                            if b.current_state not in ['exiting', 'tk_controlled'] and abs(b.x - self.x) < 800:
-                                target = b; break
-                        # 2. If there are no berries, look for the Toy (Range of 400 -> 800)
-                        if not target and getattr(self.game_controller, 'active_toy', None):
-                            t = self.game_controller.active_toy
-                            if t.current_state not in ['exiting', 'tk_controlled'] and abs(t.x - self.x) < 800:
-                                target = t
-                    # 3. If there are no objects, lift another nearby Pokemon (Range of 250 -> 500)
-                    if not target and getattr(self, 'get_all_pets', None):
-                        valid_pets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and not getattr(p, 'is_egg', False) and not getattr(p, 'is_dynamaxed', False) and abs(p.x - self.x) < 500]
-                        if valid_pets: target = random.choice(valid_pets)
-                    
-                    if target:
-                        self.current_state = 'tk_channeling'
-                        self.tk_target = target
-                        self.tk_timer = random.randint(100, 166) # Levitate for 3-5 seconds
-                    
-                        self.tk_orbit_started = False # FIX: Forces orbital phase reset
-                    
-                        target.tk_master = self
-                        if hasattr(target, 'interrupt_current_state'): target.interrupt_current_state()
-                        target.current_state = 'tk_controlled' if target.__class__.__name__ != 'DesktopPet' else 'tk_lifted'
-                        if target.__class__.__name__ == 'DesktopPet':
-                            target.anchored_hwnd = None
-                        
-                        self.schedule_loop(50, self.physics_loop) 
-                        return
-        
-            if getattr(self, 'psychic_type', False) and getattr(self, 'psychic_cooldown', 0) == 0 and self.current_state in ['idle', 'walking']:
-                  if random.randint(1, 100) <= 10:
-                    self.psychic_cooldown = self.get_type_cooldown(18000)
-                    self.current_state = 'teleporting_out'
-                    self.teleport_step = 1.0
+            if getattr(self, 'ghost_type', False) and hasattr(self, 'check_ghost_mechanic'):
+                self.check_ghost_mechanic()
 
-                    self.schedule_loop(50, self.physics_loop)
-                    return
+            # --- MECHANIC: PSYCHIC TELEKINESIS & TELEPORT ---
+            if getattr(self, 'psychic_type', False) and hasattr(self, 'check_psychic_mechanic'):
+                if self.check_psychic_mechanic(): return
 
         current_env, ahead_env = self.get_window_environment()
         ahead_physical_floor = ahead_env['y'] if type(ahead_env) is dict else ahead_env

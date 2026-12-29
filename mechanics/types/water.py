@@ -6,6 +6,57 @@ import tkinter as tk
 from PIL import Image, ImageTk
 
 class BubbleMechanics:
+    def check_water_mechanic(self):
+        if getattr(self, 'water_cooldown', 0) != 0 or self.current_state not in ['idle', 'walking']:
+            return False
+        if random.randint(1, 100) <= 10 and getattr(self, 'get_all_pets', None):
+            # FIX: Greatly reduced range (150px horizontal, 60px vertical)
+            valid_targets = [
+                p for p in self.get_all_pets()
+                if p != self
+                and p.current_state in ['idle', 'walking']
+                and not getattr(p, 'is_egg', False)
+                and not getattr(p, 'is_dynamaxed', False)
+                and abs(p.x - self.x) < 150
+                and abs(p.y - self.y) < 60
+            ]
+            if valid_targets:
+                from entities.interactables import BubbleProjectile
+                target = random.choice(valid_targets)
+
+                # We fire the animated projectile from our geometric center
+                self.water_cooldown = self.get_type_cooldown(18000)
+                def on_bubble_hit(hit_target):
+                    if getattr(hit_target, 'is_dynamaxed', False) or getattr(hit_target, 'current_state', '') in ['digging', 'digging_in', 'digging_out', 'digging_dive']:
+                        return
+                    # STRUCTURAL FIX: Prevent FSM corruption if the bubble hits a Dark type
+                    if getattr(hit_target, 'current_state', '').startswith('dark_'):
+                        hit_target.cancel_dark_arts()
+                    elif getattr(hit_target, 'current_state', '').startswith('mewtwo_'):
+                        hit_target.cancel_mewtwo_arts()
+                    elif getattr(hit_target, 'current_state', '') == 'burning':
+                        if hasattr(hit_target, 'interrupt_current_state'): hit_target.interrupt_current_state()
+                    elif getattr(hit_target, 'current_state', '') == 'hooh_channeling':
+                        hit_target.cancel_hooh_arts()
+                    elif getattr(hit_target, 'current_state', '') in ['lugia_channeling', 'lugia_dash']:
+                        hit_target.cancel_lugia_arts()
+
+                    if hasattr(hit_target, 'interrupt_current_state'): hit_target.interrupt_current_state()
+                    hit_target.current_state = 'bubbled'
+                    hit_target.bubble_max_time = random.randint(130, 200)
+                    hit_target.bubble_timer = hit_target.bubble_max_time
+                    hit_target.anchored_hwnd = None
+
+                BubbleProjectile(self.window.master, self.base_dir, self.x + self.size_w/2, self.y + self.size_h/2, target, on_bubble_hit)
+
+                # The Pokemon throwing the bubble makes a small summoning jump
+                self.current_state = 'jumping_arc'
+                self.jump_target_y = self.floor_y
+                self.v_y_velocity = 4.0 if getattr(self, 'gravity_inverted', False) else -4.0
+                self.schedule_loop(50, self.physics_loop)
+                return True
+        return False
+
     def manage_bubble_vfx(self, is_active, progress=1.0):
         if is_active:
             self.canvas.delete("vfx_bubble")
