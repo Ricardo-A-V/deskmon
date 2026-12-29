@@ -497,7 +497,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             self.current_state = 'thrown' if getattr(self, 'is_flying', False) else 'falling'
 
         # FIX: Interrupt digging manually by restoring internal coordinates
-        if self.current_state in ['digging', 'digging_in', 'digging_out']:
+        if self.current_state in ['digging', 'digging_in', 'digging_out', 'digging_dive']:
             self.canvas.itemconfig(self.canvas_image_id, state='normal')
             # Strict reset to the geometric center of the Canvas
             self.canvas.coords(self.canvas_image_id, self.size_w//2, self.size_h//2) 
@@ -1658,9 +1658,26 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
 
 
     def interrupt_current_state(self):
-        if self.current_state == 'bubbled':
+        if self.current_state == 'ruinous_vined':
+            if hasattr(self, '_ruinous_release_vine'): self._ruinous_release_vine()
+        elif self.current_state.startswith('ruinous_'):
+            if hasattr(self, 'cancel_ruinous_quartet_arts'): self.cancel_ruinous_quartet_arts()
+        elif self.current_state == 'wave_riding':
+            if hasattr(self, '_k_release_ogerpon_wave_target'): self._k_release_ogerpon_wave_target('falling')
+        elif self.current_state in ['kitakami_root_grabbed', 'kitakami_root_pinned']:
+            if hasattr(self, '_k_release_root_effect'): self._k_release_root_effect()
+        elif self.current_state == 'regirock_embedded':
+            self.surface_angle = 0
+            self.canvas.coords(self.canvas_image_id, self.size_w//2, self.size_h//2)
+            self.current_state = 'falling'
+        elif self.current_state in ['teleporting_out', 'teleporting_in']:
+            try: self.window.attributes('-alpha', 1.0)
+            except: pass
+            self.current_state = 'idle'
+        elif self.current_state == 'bubbled':
             if hasattr(self, 'manage_bubble_vfx'): self.manage_bubble_vfx(False)
             if hasattr(self, 'show_bubble_burst_vfx'): self.show_bubble_burst_vfx()
+            self.current_state = 'thrown' if getattr(self, 'is_flying', False) else 'falling'
         elif self.current_state == 'tk_lifted':
             if hasattr(self, 'manage_tk_aura'): self.manage_tk_aura(self.canvas, self.size_w, self.size_h, False)
             master = getattr(self, 'tk_master', None)
@@ -1687,9 +1704,12 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                     t_targ.current_state = 'falling'
                 if hasattr(t_targ, 'interrupt_current_state'): t_targ.interrupt_current_state()
 
-        elif self.current_state in ['digging', 'digging_in', 'digging_out']:
+        elif self.current_state in ['digging', 'digging_in', 'digging_out', 'digging_dive']:
             self.canvas.itemconfig(self.canvas_image_id, state='normal')
             self.canvas.coords(self.canvas_image_id, self.size_w//2, self.size_h//2)
+            self.dig_step = 0
+            self.dig_timer = 0
+            self.current_state = 'idle'
         elif self.current_state.startswith('dark_'):
             if hasattr(self, 'cancel_dark_arts'): self.cancel_dark_arts()
         elif self.current_state.startswith('mewtwo_'):
@@ -1698,6 +1718,19 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             self.canvas.delete('vfx')
             self.web_stuck_timer = 0
             if hasattr(self, 'web_bind_drawn'): delattr(self, 'web_bind_drawn')
+            self.current_state = 'idle'
+        elif self.current_state == 'frozen':
+            self.canvas.delete('vfx_ice_cube')
+            self.canvas.delete('vfx')
+            self.freeze_timer = 0
+            self.current_state = 'idle'
+        elif self.current_state == 'asleep':
+            self.canvas.delete('vfx')
+            self.sleep_timer = 0
+            self.current_state = 'idle'
+        elif self.current_state in ['dragon_fear', 'dragon_flee']:
+            self.canvas.delete('vfx')
+            self.current_state = 'idle'
         elif self.current_state == 'poisoned':
             if hasattr(self, 'poison_bubbles'):
                 for b in self.poison_bubbles:
@@ -1706,6 +1739,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                         self.canvas.delete(b['id2'])
                     except: pass
                 self.poison_bubbles = []
+            self.current_state = 'idle'
         elif self.current_state == 'burning':
             if hasattr(self, 'burn_particles'):
                 for p in self.burn_particles:
@@ -1717,17 +1751,41 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                 if hasattr(master, 'hooh_targets') and self in master.hooh_targets:
                     master.hooh_targets.remove(self)
                 self.hooh_master = None
+            self.current_state = 'idle'
                 
         elif self.current_state == 'hooh_channeling':
             if hasattr(self, 'cancel_hooh_arts'): self.cancel_hooh_arts()
         elif self.current_state in ['lugia_channeling', 'lugia_dash']:
             if hasattr(self, 'cancel_lugia_arts'): self.cancel_lugia_arts()
+        elif self.current_state in getattr(self, 'KYOGRE_GROUDON_DUO_STATES', ()):
+            if hasattr(self, 'cancel_kyogre_groudon_duo'): self.cancel_kyogre_groudon_duo()
         elif self.current_state.startswith('kyogre_'):
             if hasattr(self, 'cancel_kyogre_arts'): self.cancel_kyogre_arts()
         elif self.current_state.startswith('groudon_'):
             if hasattr(self, 'cancel_groudon_arts'): self.cancel_groudon_arts()
         elif self.current_state.startswith('diancie_'):
             if hasattr(self, 'cancel_diancie_arts'): self.cancel_diancie_arts()
+        elif self.current_state.startswith('urshifu_victim_'):
+            self.canvas.itemconfig(self.canvas_image_id, state='normal')
+            self.current_state = 'falling'
+        elif self.current_state.startswith('urshifu_'):
+            if hasattr(self, 'cancel_urshifu_arts'): self.cancel_urshifu_arts()
+        elif self.current_state.startswith('terapagos_') or self.current_state.startswith('tera_'):
+            if hasattr(self, 'cancel_terapagos_arts'): self.cancel_terapagos_arts()
+            if hasattr(self, 'cancel_tera_victim_arts'): self.cancel_tera_victim_arts()
+        elif self.current_state.startswith('necrozma_'):
+            if hasattr(self, 'cancel_necrozma_arts'): self.cancel_necrozma_arts()
+        elif self.current_state.startswith('zacian_'):
+            if hasattr(self, 'cancel_zacian_arts'): self.cancel_zacian_arts()
+        elif self.current_state.startswith('dialga_'):
+            if hasattr(self, 'cancel_dialga_arts'): self.cancel_dialga_arts()
+        elif self.current_state.startswith('palkia_'):
+            if hasattr(self, 'cancel_palkia_arts'): self.cancel_palkia_arts()
+        elif self.current_state in ['giratina_victim_pulled', 'giratina_victim_fade', 'giratina_victim_absorbed']:
+            self.canvas.itemconfig(self.canvas_image_id, state='normal')
+            try: self.window.attributes('-alpha', 1.0)
+            except: pass
+            self.current_state = 'falling'
         elif self.current_state in self.DUO_STATES:
             if hasattr(self, 'cancel_rayquaza_deoxys_duo'): self.cancel_rayquaza_deoxys_duo()
         elif self.current_state.startswith('rayquaza_'):
@@ -1754,9 +1812,9 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             if hasattr(self, 'cancel_zarude_arts'): self.cancel_zarude_arts()
         elif self.current_state.startswith('melmetal_'):
             if hasattr(self, 'cancel_melmetal_arts'): self.cancel_melmetal_arts()
-        elif self.pet_name.lower().replace('_', '').replace('-', '') in ['hoopa', 'hoopa1']:
+        elif self.current_state.startswith('hoopa_'):
             if hasattr(self, 'cancel_hoopa_arts'): self.cancel_hoopa_arts()
-        elif self.pet_name.lower().replace('_', '').replace('-', '') == 'volcanion':
+        elif self.current_state.startswith('volcanion_'):
             if hasattr(self, 'cancel_volcanion_arts'): self.cancel_volcanion_arts()
         elif self.current_state.startswith('ub_'):
             if hasattr(self, 'cancel_ub_arts'): self.cancel_ub_arts()
@@ -2274,6 +2332,8 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             elif anim_state in ['zygarde_launched', 'zarude_victim_thrown']:
                 anim_state = 'falling'
 
+            elif anim_state == 'digging_dive':
+                anim_state = 'falling'
             elif anim_state == 'lunala_channeling':
                 anim_state = 'idle' if getattr(self, 'lunala_phase', 0) > 0 else 'walking'
 
@@ -4089,9 +4149,16 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             if getattr(self, 'ground_type', False) and getattr(self, 'ground_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and getattr(self, 'climbing_surface', 'floor') == 'floor':
                   if random.randint(1, 100) <= 10: 
                     self.ground_cooldown = self.get_type_cooldown(18000)
-                    self.current_state = 'digging_in'
                     self.dig_step = 0
                     self.dig_timer = random.randint(200, 400) # Time underground
+                    if getattr(self, 'is_flying', False):
+                        ground_y = self.v_y if getattr(self, 'gravity_inverted', False) else self.default_floor_y
+                        if abs(self.y - ground_y) > 8:
+                            self.current_state = 'digging_dive'
+                            self.v_y_velocity = 0.0
+                            self.schedule_loop(20, self.physics_loop)
+                            return
+                    self.current_state = 'digging_in'
 
                     self.schedule_loop(50, self.physics_loop)
                     return
@@ -4615,7 +4682,102 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             func(*args)
         return self.window.after(int(delay * multiplier), wrapper)
     
+    def reset_state_for_mega_evolution(self, preserve_dragged=False):
+        """Force-exits any active attack, move, or status state and restores sprite, position, and canvas VFX."""
+        if getattr(self, 'current_state', 'exiting') == 'exiting':
+            return
+        if preserve_dragged and self.current_state == 'dragged':
+            return
+
+        # 1. Cancel any active state/move/attack/duo cleanly
+        if self.current_state not in ('idle', 'walking', 'ascending', 'mega_evolving'):
+            try:
+                self.interrupt_current_state()
+            except Exception:
+                pass
+
+        # 2. Clear lingering status timers, links, and particle registries
+        self.dig_step = 0
+        self.dig_timer = 0
+        self.web_stuck_timer = 0
+        if hasattr(self, 'web_bind_drawn'):
+            try: delattr(self, 'web_bind_drawn')
+            except Exception: pass
+        for list_attr in ('poison_bubbles', 'burn_particles'):
+            if hasattr(self, list_attr):
+                items = getattr(self, list_attr) or []
+                for it in items:
+                    if isinstance(it, dict):
+                        for key in ('id', 'id1', 'id2'):
+                            if key in it:
+                                try: self.canvas.delete(it[key])
+                                except Exception: pass
+                setattr(self, list_attr, [])
+        if getattr(self, 'hooh_master', None):
+            master = self.hooh_master
+            if hasattr(master, 'hooh_targets') and self in master.hooh_targets:
+                master.hooh_targets.remove(self)
+            self.hooh_master = None
+        if getattr(self, 'mew_master', None):
+            master = self.mew_master
+            if hasattr(master, 'mew_victims') and self in master.mew_victims:
+                master.mew_victims.remove(self)
+            self.mew_master = None
+        if hasattr(self, 'tk_master'): self.tk_master = None
+        if hasattr(self, 'tk_target'): self.tk_target = None
+
+        for timer_attr in ('paralyze_timer', 'freeze_timer', 'sleep_timer', 'dragon_fear_timer', 'bubble_timer'):
+            if hasattr(self, timer_attr):
+                setattr(self, timer_attr, 0)
+
+        self.anchored_hwnd = None
+        self.anchored_rect = None
+        self.surface_angle = 0
+        self.climbing_surface = 'floor'
+        self.is_dragging = False
+        self.v_x_velocity = 0.0
+        self.v_y_velocity = 0.0
+
+        # 3. Remove all lingering particles/VFX items on the pet canvas (keep main sprite image)
+        try:
+            for item_id in self.canvas.find_all():
+                if item_id != self.canvas_image_id:
+                    self.canvas.delete(item_id)
+        except Exception:
+            pass
+
+        # 4. Restore sprite visibility, centered position, and full opacity
+        try:
+            self.canvas.itemconfig(self.canvas_image_id, state='normal')
+            self.canvas.coords(self.canvas_image_id, self.size_w // 2, self.size_h // 2)
+            self.canvas.tag_raise(self.canvas_image_id)
+        except Exception:
+            pass
+        try:
+            self.window.attributes('-alpha', 1.0)
+        except Exception:
+            pass
+
+        # 5. Clamp/restore window coordinates to a safe visible position
+        try:
+            min_x = self.v_x
+            max_x = self.v_x + self.v_width - self.size_w
+            self.x = max(min_x, min(self.x, max_x))
+            if getattr(self, 'is_flying', False):
+                min_y = self.v_y
+                max_y = self.v_y + self.v_height - self.size_h
+                self.y = max(min_y, min(self.y, max_y))
+            else:
+                if self.y > self.default_floor_y or self.y < self.v_y:
+                    self.y = self.default_floor_y
+                    self.floor_y = self.default_floor_y
+            self.update_position()
+        except Exception:
+            pass
+
     def swap_form_generic(self, target_species, vfx_colors=None, show_vfx=True):
+        if self.current_state not in ('idle', 'walking', 'ascending', 'dragged', 'mega_evolving', 'exiting'):
+            self.reset_state_for_mega_evolution(preserve_dragged=True)
         self.pet_name = target_species
         self.pet_data["species"] = target_species
         
@@ -4732,6 +4894,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             return
         self._mega_animating = True
         was_ascending = (self.current_state == 'ascending')
+        self.reset_state_for_mega_evolution(preserve_dragged=False)
         self.current_state = 'mega_evolving'
         self.v_x_velocity = 0.0
         self.v_y_velocity = 0.0

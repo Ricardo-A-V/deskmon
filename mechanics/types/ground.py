@@ -1,6 +1,34 @@
 import random
 
 class ExcavationMechanics:
+    def _fsm_digging_dive(self):
+        inverted = getattr(self, 'gravity_inverted', False)
+        ground_y = self.v_y if inverted else self.default_floor_y
+        self.v_y_velocity = min(28.0, max(10.0, getattr(self, 'v_y_velocity', 0.0) + 2.2))
+
+        if inverted:
+            self.y -= self.v_y_velocity
+            reached = (self.y <= ground_y)
+        else:
+            self.y += self.v_y_velocity
+            reached = (self.y >= ground_y)
+
+        if reached:
+            self.y = ground_y
+            self.floor_y = ground_y
+            self.v_y_velocity = 0.0
+            self.anchored_hwnd = None
+            if hasattr(self, 'show_dirt_vfx'):
+                self.show_dirt_vfx()
+            self.current_state = 'digging_in'
+            self.dig_step = 0
+            self.update_position()
+            self.schedule_loop(50, self.physics_loop)
+            return
+
+        self.update_position()
+        self.schedule_loop(20, self.physics_loop)
+
     def _fsm_digging_in(self):
         self.dig_step += 1
         desplazamiento = self.dig_step * 3
