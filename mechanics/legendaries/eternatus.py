@@ -259,17 +259,75 @@ class EternatusMechanics:
             self.etr_beam_canvas.create_line(lx, ly, lx, ly+length, fill="#FFFFFF", width=5, tags="etr_lines")
 
     # -------------------------------------------------------------------------
-    # DYNAMAX INJECTION ENGINE 
+    # DYNAMAX / GIGANTAMAX INJECTION ENGINE 
     # -------------------------------------------------------------------------
+    def _find_gmax_form(self, target):
+        sp = getattr(target, 'pet_name', '').lower()
+        if not sp or sp.endswith('_gmax'):
+            return None
+        candidate = f"{sp}_gmax"
+        pets_dir = os.path.join(target.base_dir, "game_env", "pets")
+        if os.path.isdir(os.path.join(pets_dir, candidate)):
+            return candidate
+        return None
+
+    def _swap_dyna_animator(self, target, species_name):
+        import json
+        from entities.animator import DesktopPetAnimator
+        pet_dir = os.path.join(target.base_dir, "game_env", "pets", species_name)
+        config_path = os.path.join(pet_dir, "config.json")
+        if not os.path.exists(config_path):
+            return False
+        anim_dir = pet_dir
+        if getattr(target, 'is_shiny', False) and os.path.isdir(os.path.join(pet_dir, "shiny")):
+            anim_dir = os.path.join(pet_dir, "shiny")
+        base_size = (
+            getattr(target, 'base_size_w', target.size_w),
+            getattr(target, 'base_size_h', target.size_h),
+        )
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            target.animator = DesktopPetAnimator(
+                target.canvas, cfg.get("images", {}),
+                base_size, base_size, anim_dir
+            )
+            target.pet_name = species_name
+            return True
+        except Exception:
+            return False
+
     def inject_dynamax_lifecycle(self, target):
+        # 1. Cancel any active state/move/attack, clear particles, and restore sprite & position
+        if hasattr(target, 'reset_state_for_mega_evolution'):
+            target.reset_state_for_mega_evolution(preserve_dragged=False)
+
+        # 2. If the target is currently Mega Evolved, revert it to its base form first
+        gc = getattr(target, 'game_controller', None)
+        mega_to_base = getattr(gc, 'mega_to_base', {}) if gc else {}
+        if getattr(target, 'pet_name', '') in mega_to_base:
+            base_sp = mega_to_base[target.pet_name]
+            target.swap_form_generic(base_sp, show_vfx=False)
+            if hasattr(target, 'reset_state_for_mega_evolution'):
+                target.reset_state_for_mega_evolution(preserve_dragged=False)
+
+        gmax_form = self._find_gmax_form(target)
         target.is_dynamaxed = True
+        target.is_gigantamaxed = bool(gmax_form)
+        target._dyna_gmax_form = gmax_form
+        target._dyna_original_species = target.pet_name
+        target._dyna_target_scale = 3.0 * 1.2 if gmax_form else 3.0
+        target._dyna_scale_step = (target._dyna_target_scale - 1.0) / 50.0
+        # 50ms per tick: 600 ticks = 30s (Dynamax), +400 ticks = +20s -> 1000 ticks = 50s (Gigantamax)
+        target._dyna_active_ticks = 1000 if gmax_form else 600
         target.base_size_w = target.size_w
         target.base_size_h = target.size_h
         target.dyna_clouds_front = []
         target.dyna_clouds_back = []
         target.dyna_particles = []
         
-        target.dyna_dim = int(max(target.size_w, target.size_h) * 4)
+        dim_mult = 4.8 if gmax_form else 4
+        target.dyna_dim = int(max(target.size_w, target.size_h) * dim_mult)
         TRANS = '#010101'
         
         # Dual-layer architecture: Orchestrates Z-indexing by segregating front and back rendering calls into isolated TopLevel windows
@@ -389,6 +447,9 @@ class EternatusMechanics:
             return
             
         if steps_left <= 0:
+            if getattr(target, 'is_gigantamaxed', False) and getattr(target, '_dyna_gmax_form', None):
+                self._swap_dyna_animator(target, target._dyna_gmax_form)
+
             for _ in range(3):
                 cid_front = target.dyna_canvas_front.create_rectangle(0, 0, 45, 18, fill="#E74C3C", outline="#C0392B", width=2)
                 cid_back = target.dyna_canvas_back.create_rectangle(0, 0, 45, 18, fill="#E74C3C", outline="#C0392B", width=2)
@@ -400,11 +461,11 @@ class EternatusMechanics:
             
             # Autonomy unlock: Restores walking behavior matrix once the entity hits Dynamax limit
             self._restore_fsm(target)
-            self.dyna_fase_active(target, 600, 0.0) 
+            self.dyna_fase_active(target, getattr(target, '_dyna_active_ticks', 600), 0.0) 
             return
 
         if steps_left % 2 == 0:
-            current_scale += 0.04
+            current_scale += getattr(target, '_dyna_scale_step', 0.04)
             target.necrozma_scale_mod = current_scale
 
         target.default_floor_y = (target.v_y + target.v_height) - target.size_h - getattr(target, 'offset_y', 0)
@@ -474,7 +535,13 @@ class EternatusMechanics:
             self._cleanup_dyna_windows(target)
             self._restore_fsm(target)
             
+            if getattr(target, 'is_gigantamaxed', False) and getattr(target, '_dyna_original_species', None):
+                self._swap_dyna_animator(target, target._dyna_original_species)
+
             target.is_dynamaxed = False
+            target.is_gigantamaxed = False
+            target._dyna_gmax_form = None
+            target._dyna_original_species = None
             target.rock_steel_type = target.config.get("physics", {}).get("rock_steel_type", False)
             target.push_force_mult = 1.0
             target.necrozma_scale_mod = 1.0
@@ -483,7 +550,7 @@ class EternatusMechanics:
             return
 
         if steps_left % 2 == 0:
-            current_scale -= 0.04
+            current_scale -= getattr(target, '_dyna_scale_step', 0.04)
             target.necrozma_scale_mod = max(1.0, current_scale)
         
         target.default_floor_y = (target.v_y + target.v_height) - target.size_h - getattr(target, 'offset_y', 0)

@@ -556,6 +556,12 @@ class GameController:
         if not pet_data:
             return
 
+        active_pet = next((p for p in self.active_instances + self.overflow_instances if p.pet_data["id"] == pet_id), None)
+        if active_pet and getattr(active_pet, 'is_dynamaxed', False):
+            import tkinter.messagebox as mb
+            mb.showwarning("Mega Evolution", "You cannot Mega Evolve this Pokémon while it is in Dynamax/Gigantamax.")
+            return
+
         current_sp = pet_data["species"]
         if target_mega_species is None:
             if current_sp not in self.mega_to_base:
@@ -593,7 +599,6 @@ class GameController:
                         self.on_combo_select()
                         break
 
-        active_pet = next((p for p in self.active_instances + self.overflow_instances if p.pet_data["id"] == pet_id), None)
         if active_pet:
             if target_mega_species is not None:
                 if getattr(active_pet, '_mega_animating', False):

@@ -4127,7 +4127,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                   if random.randint(1, 100) <= 10: 
                     if getattr(self, 'get_all_pets', None):
                         # FIX: Inject strict height restriction "abs(p.y - self.y) < 80"
-                        valid_targets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and getattr(p, 'climbing_surface', 'floor') == 'floor' and not getattr(p, 'is_egg', False) and abs(p.x - self.x) < 500 and abs(p.y - self.y) < 80]
+                        valid_targets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and getattr(p, 'climbing_surface', 'floor') == 'floor' and not getattr(p, 'is_egg', False) and not getattr(p, 'is_dynamaxed', False) and abs(p.x - self.x) < 500 and abs(p.y - self.y) < 80]
                         if valid_targets:
                             target = random.choice(valid_targets)
  
@@ -4168,7 +4168,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                   if random.randint(1, 100) <= 10: 
                     if getattr(self, 'get_all_pets', None):
                         # FIX: Greatly reduced range (150px horizontal, 60px vertical)
-                        valid_targets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and not getattr(p, 'is_egg', False) and abs(p.x - self.x) < 150 and abs(p.y - self.y) < 60]
+                        valid_targets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and not getattr(p, 'is_egg', False) and not getattr(p, 'is_dynamaxed', False) and abs(p.x - self.x) < 150 and abs(p.y - self.y) < 60]
                         if valid_targets:
                             target = random.choice(valid_targets)
  
@@ -4176,7 +4176,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                             # We fire the animated projectile from our geometric center
                             self.water_cooldown = self.get_type_cooldown(18000)
                             def on_bubble_hit(hit_target):
-                                if getattr(hit_target, 'current_state', '') in ['digging', 'digging_in', 'digging_out']:
+                                if getattr(hit_target, 'is_dynamaxed', False) or getattr(hit_target, 'current_state', '') in ['digging', 'digging_in', 'digging_out']:
                                     return
                                 # STRUCTURAL FIX: Prevent FSM corruption if the bubble hits a Dark type
                                 if getattr(hit_target, 'current_state', '').startswith('dark_'):
@@ -4230,7 +4230,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                                 target = t
                     # 3. If there are no objects, lift another nearby Pokemon (Range of 250 -> 500)
                     if not target and getattr(self, 'get_all_pets', None):
-                        valid_pets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and not getattr(p, 'is_egg', False) and abs(p.x - self.x) < 500]
+                        valid_pets = [p for p in self.get_all_pets() if p != self and p.current_state in ['idle', 'walking'] and not getattr(p, 'is_egg', False) and not getattr(p, 'is_dynamaxed', False) and abs(p.x - self.x) < 500]
                         if valid_pets: target = random.choice(valid_pets)
                     
                     if target:

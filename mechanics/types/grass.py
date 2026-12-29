@@ -76,7 +76,7 @@ class GrassMechanics:
                         
                         if getattr(self, 'get_all_pets', None):
                             for other in self.get_all_pets():
-                                if other == self or getattr(other, 'is_egg', False) or other.current_state in ['exiting', 'dragged', 'poisoned', 'burning', 'frozen', 'asleep', 'paralyzed', 'webbed', 'bubbled', 'tk_lifted', 'dragon_fear', 'dragon_flee', 'flying', 'digging', 'digging_in', 'digging_out']: continue
+                                if other == self or getattr(other, 'is_egg', False) or getattr(other, 'is_dynamaxed', False) or other.current_state in ['exiting', 'dragged', 'poisoned', 'burning', 'frozen', 'asleep', 'paralyzed', 'webbed', 'bubbled', 'tk_lifted', 'dragon_fear', 'dragon_flee', 'flying', 'digging', 'digging_in', 'digging_out']: continue
                                 dx = other.x + other.size_w/2 - global_x
                                 dy = other.y + other.size_h/2 - global_y
                                 if __import__('math').hypot(dx, dy) < 40:
