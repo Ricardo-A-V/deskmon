@@ -65,7 +65,9 @@ data class PetEntry(
         }
 
     private fun baseName(idBase: String): String {
-        val nameBase = name.replace(Regex("""(?i)(?:[\s_-]+(?:mega|gmax|gigantamax|female|\d+))+$"""), "")
+        val nameBase = name
+            .replace(Regex("""(?i)^(?:mega|gmax)\s+"""), "")
+            .replace(Regex("""(?i)(?:[\s_-]+(?:mega|gmax|gigantamax|female|\d+))+$"""), "")
         return nameBase.ifBlank {
             idBase.replace('_', ' ').split(' ').joinToString(" ") {
                 it.replaceFirstChar { char -> char.uppercase() }
