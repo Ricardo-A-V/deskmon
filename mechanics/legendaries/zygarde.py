@@ -8,10 +8,18 @@ class ZygardeMechanics:
             self.zygarde_win.destroy()
             self.zygarde_win = None
 
-        for attr in ['zygarde_phase', 'zygarde_timer', 'zygarde_hit_targets', 'zygarde_projectiles', 'zygarde50_phase', 'zygarde50_timer', 'zygarde50_attack_cd', 'zygarde50_shake', 'z50_particles']:
+        for attr in [
+            'zygarde_phase', 'zygarde_timer', 'zygarde_hit_targets', 'zygarde_projectiles',
+            'zygarde_canvas', 'zygarde50_phase', 'zygarde50_timer', 'zygarde50_attack_cd',
+            'zygarde50_shake', 'z50_particles', 'z_particles',
+            'zygarde_complete_trail_particles', 'zygarde_complete_start_x',
+            'zygarde_complete_start_y', 'zygarde_complete_target_x',
+            'zygarde_complete_target_y',
+        ]:
             if hasattr(self, attr): delattr(self, attr)
 
         self.canvas.delete("vfx_z50_aura")
+        self.canvas.delete("vfx_z_dirt")
         self.canvas.itemconfig(self.canvas_image_id, state='normal')
         self.canvas.coords(self.canvas_image_id, self.size_w//2, self.size_h//2)
 
@@ -114,36 +122,76 @@ class ZygardeMechanics:
     # ==========================================
     # 50% PHASE (SNAKE) - GLOBAL ARTILLERY
     # ==========================================
+    def _is_zygarde_complete_form(self):
+        return self.pet_name.lower().replace("_", "").replace("-", "") == "zygarde2"
+
+    def _get_zygarde_monitor_rect(self):
+        try:
+            import win32api
+            import win32con
+            monitor = win32api.MonitorFromPoint((int(self.x), int(self.y)), win32con.MONITOR_DEFAULTTONEAREST)
+            return win32api.GetMonitorInfo(monitor)['Monitor']
+        except Exception:
+            return (self.v_x, self.v_y, self.v_x + self.v_width, self.v_y + self.v_height)
+
     def _fsm_zygarde50_channeling(self):
+        is_complete = self._is_zygarde_complete_form()
         if not hasattr(self, 'zygarde50_phase'):
             self.zygarde50_phase = 0
             self.zygarde50_timer = 40 
             self.v_x_velocity = 0.0
             self.v_y_velocity = 0.0
+            if is_complete:
+                left, top, right, bottom = self._get_zygarde_monitor_rect()
+                self.zygarde_complete_start_x = self.x
+                self.zygarde_complete_start_y = self.y
+                self.zygarde_complete_target_x = (left + right) / 2 - self.size_w / 2
+                self.zygarde_complete_target_y = (top + bottom) / 2 - self.size_h / 2
+                self.zygarde_complete_trail_particles = []
+                self.create_zygarde_global_canvas()
+
+        if is_complete and hasattr(self, 'zygarde_complete_trail_particles'):
+            self.process_zygarde_complete_trail()
 
         if self.zygarde50_phase == 0:
-            self.zygarde50_timer -= 1
-            crop_amount = int((1.0 - (self.zygarde50_timer / 40.0)) * self.size_h)
-            self.canvas.coords(self.canvas_image_id, self.size_w//2, self.size_h//2 + crop_amount)
-            if self.zygarde50_timer % 4 == 0: self.spawn_zygarde_dirt_vfx(is_green=True)
-            
-            if self.zygarde50_timer <= 0:
-                self.zygarde50_phase = 1
-                self.zygarde50_timer = 40 
-                self.canvas.itemconfig(self.canvas_image_id, state='hidden')
-                
-                try:
-                    import win32api
-                    import win32con
-                    monitor = win32api.MonitorFromPoint((int(self.x), int(self.y)), win32con.MONITOR_DEFAULTTONEAREST)
-                    mon_info = win32api.GetMonitorInfo(monitor)
-                    mon_rect = mon_info['Monitor'] 
-                    self.x = mon_rect[0] + ((mon_rect[2] - mon_rect[0]) // 2) - (self.size_w // 2)
-                except:
-                    self.x = self.v_x + (self.v_width // 2) - (self.size_w // 2)
-                    
-                self.y = self.default_floor_y
-                self.canvas.coords(self.canvas_image_id, self.size_w//2, self.size_h//2 + self.size_h)
+            if is_complete:
+                self.zygarde50_timer -= 1
+                progress = 1.0 - (self.zygarde50_timer / 40.0)
+                self.x = self.zygarde_complete_start_x + (
+                    self.zygarde_complete_target_x - self.zygarde_complete_start_x
+                ) * progress
+                linear_y = self.zygarde_complete_start_y + (
+                    self.zygarde_complete_target_y - self.zygarde_complete_start_y
+                ) * progress
+                arc_height = min(140.0, self.v_height * 0.18)
+                self.y = linear_y - math.sin(math.pi * progress) * arc_height
+                self.update_position()
+
+                if self.zygarde50_timer % 2 == 0:
+                    self.spawn_zygarde_complete_trail()
+
+                if self.zygarde50_timer <= 0:
+                    self.x = self.zygarde_complete_target_x
+                    self.y = self.zygarde_complete_target_y
+                    self.zygarde50_phase = 2
+                    self.zygarde50_timer = 800  # 40 seconds, ten longer than the 50% form.
+                    self.zygarde50_attack_cd = random.randint(5, 15)
+                    self.zygarde50_aura_loop()
+            else:
+                self.zygarde50_timer -= 1
+                crop_amount = int((1.0 - (self.zygarde50_timer / 40.0)) * self.size_h)
+                self.canvas.coords(self.canvas_image_id, self.size_w//2, self.size_h//2 + crop_amount)
+                if self.zygarde50_timer % 4 == 0: self.spawn_zygarde_dirt_vfx(is_green=True)
+
+                if self.zygarde50_timer <= 0:
+                    self.zygarde50_phase = 1
+                    self.zygarde50_timer = 40
+                    self.canvas.itemconfig(self.canvas_image_id, state='hidden')
+
+                    left, _, right, _ = self._get_zygarde_monitor_rect()
+                    self.x = left + ((right - left) // 2) - (self.size_w // 2)
+                    self.y = self.default_floor_y
+                    self.canvas.coords(self.canvas_image_id, self.size_w//2, self.size_h//2 + self.size_h)
 
         elif self.zygarde50_phase == 1:
             self.canvas.itemconfig(self.canvas_image_id, state='normal')
@@ -178,7 +226,8 @@ class ZygardeMechanics:
                 self.spawn_zygarde50_aura_particles()
 
             if self.zygarde50_attack_cd <= 0:
-                self.zygarde50_attack_cd = random.randint(10, 30)
+                # Half the 50% form's interval, so Complete attacks twice as often.
+                self.zygarde50_attack_cd = random.randint(5, 15) if is_complete else random.randint(10, 30)
                 self.zygarde50_fire_random_artillery()
                 
             if self.zygarde50_timer <= 0:
@@ -188,6 +237,45 @@ class ZygardeMechanics:
 
         self.update_position()
         self.schedule_loop(50, self.physics_loop)
+
+    def spawn_zygarde_complete_trail(self):
+        cx = self.x - self.v_x + self.size_w / 2
+        cy = self.y - self.v_y + self.size_h * 0.6
+        for _ in range(2):
+            size = random.uniform(3.0, 6.0)
+            px = cx + random.uniform(-self.size_w * 0.2, self.size_w * 0.2)
+            py = cy + random.uniform(-self.size_h * 0.15, self.size_h * 0.15)
+            particle_id = self.zygarde_canvas.create_oval(
+                px - size,
+                py - size,
+                px + size,
+                py + size,
+                fill="#39FF14",
+                outline="#39FF14",
+                tags="vfx_zygarde_complete_trail",
+            )
+            self.zygarde_complete_trail_particles.append({
+                'id': particle_id,
+                'life': 20,  # 1 second at the 50ms Zygarde update interval.
+            })
+
+    def process_zygarde_complete_trail(self):
+        alive = []
+        for particle in self.zygarde_complete_trail_particles:
+            particle['life'] -= 1
+            if particle['life'] <= 0:
+                self.zygarde_canvas.delete(particle['id'])
+                continue
+
+            intensity = particle['life'] / 20
+            red = 1 + int(56 * intensity)
+            green = 1 + int(254 * intensity)
+            blue = 1 + int(19 * intensity)
+            color = f"#{red:02X}{green:02X}{blue:02X}"
+            self.zygarde_canvas.itemconfig(particle['id'], fill=color, outline=color)
+            alive.append(particle)
+
+        self.zygarde_complete_trail_particles = alive
 
     def spawn_zygarde50_aura_particles(self):
         # Protects against memory leaks if the state collapses

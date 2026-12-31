@@ -160,7 +160,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             "regirock", "regice", "registeel", "latias", "latios", "kyogre", "groudon", "rayquaza", "jirachi", "deoxys", "deoxys1", "deoxys2", "deoxys3",
             "uxie", "mesprit", "azelf", "dialga", "palkia", "heatran", "regigigas", "giratina", "giratina1", "cresselia", "manaphy", "phione", "darkrai", "shaymin", "shaymin1", "arceus", "arceus1", "arceus2", "arceus3", "arceus4", "arceus5", "arceus6", "arceus7", "arceus8", "arceus9", "arceus10", "arceus11", "arceus12", "arceus13", "arceus14", "arceus15", "arceus16", "arceus17", "arceus18",
             "victini", "cobalion", "terrakion", "virizion", "tornadus", "tornadus1", "thundurus", "thundurus1", "reshiram", "zekrom", "landorus", "landorus1", "kyurem", "kyurem1", "kyurem2", "keldeo", "keldeo1", "meloetta", "meloetta1", "genesect",
-            "xerneas", "yveltal", "zygarde", "diancie", "hoopa", "hoopa1", "volcanion",
+            "xerneas", "yveltal", "zygarde", "zygarde2", "diancie", "hoopa", "hoopa1", "volcanion",
             "tapukoko", "tapulele", "tapubulu", "tapufini", "cosmog", "cosmoem", "solgaleo", "lunala", "nihilego", "buzzwole", "pheromosa", "xurkillree", "celesteela", "kartana", "guzzlord", "necrozma", "necrozma1", "necrozma2", "magearna", "marshadow", "poipole", "naganadel", "stakataka", "blacephalon", "zeraora", "melmetal",
             "zacian", "zacian1", "zamazenta", "zamazenta1", "eternatus", "kubfu", "urshifu", "urshifu1", "zarude", "regieleki", "regidrago", "glastrier", "spectrier", "calyrex", "calyrex1", "calyrex2", "enamorus", "enamorus1",
             "tinglu", "chienpao", "wochien", "chiyu", "koraidon", "miraidon", "walkingwake", "ironleaves", "okidogi", "munkidori", "fezandipiti", "ogerpon", "ogerpon1", "ogerpon2", "ogerpon3", "ogerpon4", "ogerpon5", "ogerpon6", "ogerpon7", "terapagos", "terapagos1", "pecharunt", "ragingbolt", "gougingfire", "ironboulder", "ironcrown"
@@ -3752,8 +3752,8 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
                     self.schedule_loop(50, self.physics_loop)
                     return
                 
-            # --- EXCLUSIVE MECHANIC: LAND'S WRATH / THOUSAND ARROWS (ZYGARDE 50%) ---
-            if self.pet_name.lower().replace("_", "").replace("-", "") == "zygarde" and getattr(self, 'zygarde_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
+            # --- EXCLUSIVE MECHANIC: LAND'S WRATH / THOUSAND ARROWS (ZYGARDE 50% / COMPLETE) ---
+            if self.pet_name.lower().replace("_", "").replace("-", "") in ["zygarde", "zygarde2"] and getattr(self, 'zygarde_cooldown', 0) == 0 and self.current_state in ['idle', 'walking'] and not getattr(self, 'is_glitching', False) and not self.is_global_mechanic_active():
                 if random.randint(1, 1000) <= 8:
                     self.zygarde_cooldown = self.get_legendary_cooldown(72000) # 1 hour
                     self.current_state = 'zygarde50_channeling'
@@ -4659,8 +4659,8 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
         except Exception:
             pass
 
-    def swap_form_generic(self, target_species, vfx_colors=None, show_vfx=True):
-        if self.current_state not in ('idle', 'walking', 'ascending', 'dragged', 'mega_evolving', 'exiting'):
+    def swap_form_generic(self, target_species, vfx_colors=None, show_vfx=True, preserve_state=False):
+        if not preserve_state and self.current_state not in ('idle', 'walking', 'ascending', 'dragged', 'mega_evolving', 'exiting'):
             self.reset_state_for_mega_evolution(preserve_dragged=True)
         self.pet_name = target_species
         self.pet_data["species"] = target_species
@@ -4746,7 +4746,7 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
             (self.size_w, self.size_h), (self.size_w, self.size_h), anim_dir
         )
         
-        if self.current_state != 'dragged':
+        if not preserve_state and self.current_state != 'dragged':
             if getattr(self, 'is_flying', False):
                 if self.current_state == 'ascending':
                     self.floor_y = self.y

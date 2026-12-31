@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Outer pixel track border -->
+    <item android:id="@android:id/background"
+        android:gravity="center_vertical">
+        <layer-list>
+            <item android:height="14dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/border_outer" />
+                </shape>
+            </item>
+            <item
+                android:height="10dp"
+                android:top="2dp"
+                android:bottom="2dp"
+                android:left="2dp"
+                android:right="2dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/panel_inset" />
+                    <stroke android:width="1dp" android:color="@color/border_inner" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+
+    <!-- Solid pixel progress fill -->
+    <item android:id="@android:id/progress"
+        android:gravity="center_vertical">
+        <clip>
+            <layer-list>
+                <item android:height="14dp">
+                    <shape android:shape="rectangle">
+                        <solid android:color="@android:color/transparent" />
+                    </shape>
+                </item>
+                <item
+                    android:height="8dp"
+                    android:top="3dp"
+                    android:bottom="3dp"
+                    android:left="3dp"
+                    android:right="3dp">
+                    <shape android:shape="rectangle">
+                        <solid android:color="@color/accent" />
+                    </shape>
+                </item>
+                <item
+                    android:height="2dp"
+                    android:top="3dp"
+                    android:left="3dp"
+                    android:right="3dp">
+                    <shape android:shape="rectangle">
+                        <solid android:color="#9BE3FF" />
+                    </shape>
+                </item>
+            </layer-list>
+        </clip>
+    </item>
+</layer-list>

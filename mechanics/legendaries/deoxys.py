@@ -16,8 +16,10 @@ except ImportError:
     HAS_WIN32 = False
 
 class DeoxysRock:
-    def __init__(self, parent_root, get_pets_callback, x, y, vx, vy, size):
+    def __init__(self, parent_root, get_pets_callback, x, y, vx, vy, size, on_destroy=None):
         self.window = tk.Toplevel(parent_root)
+        self.on_destroy = on_destroy
+        self._destroyed = False
         self.window.title("Deoxys Rock")
         self.window.overrideredirect(True)
         self.window.attributes('-topmost', True)
@@ -101,7 +103,22 @@ class DeoxysRock:
             self.canvas.create_rectangle(self.size//2-2, self.size//2-2, self.size//2+2, self.size//2+2, fill="#795548", outline="#3E2723", tags=f"p_{i}")
             self.canvas.move(f"p_{i}", dx, dy)
         self.canvas.delete(self.canvas_image_id)
-        self.window.after(200, self.window.destroy)
+        self.window.after(200, self.destroy)
+
+    def destroy(self):
+        if self._destroyed:
+            return
+        self._destroyed = True
+        try:
+            if self.window.winfo_exists():
+                self.window.destroy()
+        except tk.TclError:
+            pass
+
+        callback = self.on_destroy
+        self.on_destroy = None
+        if callback:
+            callback(self)
 
     def update_position(self):
         self.window.geometry(f"+{int(self.x)}+{int(self.y)}")
@@ -345,15 +362,30 @@ class DeoxysRock:
 
 class DeoxysMechanics:
     def cancel_deoxys_arts(self):
-        if hasattr(self, 'deoxys_vfx_win') and self.deoxys_vfx_win:
+        canvas = getattr(self, 'deoxys_canvas', None)
+        if canvas:
             try:
-                if hasattr(self, 'deoxys_canvas') and self.deoxys_canvas:
-                    self.deoxys_canvas.delete("all")
-                    self.deoxys_canvas.destroy()
-                self.deoxys_vfx_win.destroy()
-            except: pass
-            self.deoxys_vfx_win = None
-            self.deoxys_canvas = None
+                canvas.delete("all")
+            except tk.TclError:
+                pass
+            try:
+                canvas.destroy()
+            except tk.TclError:
+                pass
+
+        vfx_win = getattr(self, 'deoxys_vfx_win', None)
+        if vfx_win:
+            try:
+                vfx_win.destroy()
+            except tk.TclError:
+                pass
+
+        self.deoxys_canvas = None
+        self.deoxys_vfx_win = None
+        for rock in tuple(getattr(self, 'deoxys_rocks', [])):
+            rock.destroy()
+        if hasattr(self, 'deoxys_rocks'):
+            del self.deoxys_rocks
             
         for attr in ['deoxys_timer', 'deoxys_vfx_win', 'deoxys_canvas', 'deoxys_particles', 'deoxys_phase', 'deoxys_dna_angle']:
             if hasattr(self, attr): delattr(self, attr)
@@ -526,11 +558,23 @@ class DeoxysMechanics:
                                 
             # Spawn rocks
             if getattr(self, 'get_all_pets', None):
+                if not hasattr(self, 'deoxys_rocks'):
+                    self.deoxys_rocks = []
                 for _ in range(random.randint(5, 8)):
                     vx = random.uniform(-40.0, 40.0)
                     vy = random.uniform(-40.0, -10.0)
                     r_size = random.randint(30, 50)
-                    rock = DeoxysRock(self.window.master, self.get_all_pets, self.x + self.size_w/2, self.y + self.size_h/2, vx, vy, r_size)
+                    rock = DeoxysRock(
+                        self.window.master,
+                        self.get_all_pets,
+                        self.x + self.size_w / 2,
+                        self.y + self.size_h / 2,
+                        vx,
+                        vy,
+                        r_size,
+                        on_destroy=self._remove_deoxys_rock,
+                    )
+                    self.deoxys_rocks.append(rock)
                     
         self.update_position()
         self.schedule_loop(33, self.physics_loop)
@@ -550,6 +594,11 @@ class DeoxysMechanics:
                 
         self.update_position()
         self.schedule_loop(33, self.physics_loop)
+
+    def _remove_deoxys_rock(self, rock):
+        rocks = getattr(self, 'deoxys_rocks', [])
+        if rock in rocks:
+            rocks.remove(rock)
         
     def deoxys_vfx_loop(self):
         if self.current_state not in ['deoxys_channeling', 'deoxys_ascend', 'deoxys_wait', 'deoxys_meteor', 'deoxys_emerge']: return

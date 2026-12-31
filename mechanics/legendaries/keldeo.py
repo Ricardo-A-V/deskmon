@@ -164,7 +164,11 @@ class KeldeoMechanics:
 
         name = self.pet_name.lower().replace("_", "").replace("-", "")
         if name == "keldeo" and hasattr(self, 'swap_form_generic'):
-            self.swap_form_generic("keldeo_1", ["#38BDF8", "#E0F2FE", "#FFFFFF"])
+            self.swap_form_generic(
+                "keldeo_1",
+                ["#38BDF8", "#E0F2FE", "#FFFFFF"],
+                preserve_state=True,
+            )
 
         self._detect_trio_synergy()
         self.keldeo_aim_angle = self._compute_sable_angle()
@@ -503,10 +507,15 @@ class KeldeoMechanics:
         self.schedule_loop(30, self.physics_loop)
 
     def _fsm_keldeo_wait_clear(self):
-        self.keldeo_timer -= 1
+        timer = getattr(self, 'keldeo_timer', None)
+        if timer is None:
+            self.cancel_keldeo_arts()
+            return
+
+        self.keldeo_timer = timer - 1
         self._process_keldeo_particles()
 
-        if not self.keldeo_particles or self.keldeo_timer <= 0:
+        if not getattr(self, 'keldeo_particles', []) or self.keldeo_timer <= 0:
             self.cancel_keldeo_arts()
             return
 

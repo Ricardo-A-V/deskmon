@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import com.deskmon.mobile.MainActivity
@@ -26,6 +27,7 @@ import com.deskmon.mobile.data.AppPrefs
 import com.deskmon.mobile.data.PetEntry
 import com.deskmon.mobile.data.PetRepository
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -37,7 +39,7 @@ class PetOverlayService : Service() {
         IDLE,
         WALKING,
         DRAGGING,
-        FALLING,
+        THROWN,
         EXITING_STOP,
         EXITING_SWITCH,
     }
@@ -65,6 +67,7 @@ class PetOverlayService : Service() {
     private var posX = 0f
     private var posY = 0f
     private var targetX = 0f
+    private var velX = 0f
     private var velY = 0f
     private var exitDir = 1 // 1 right, -1 left
     private var idleUntilMs = 0L
@@ -77,6 +80,7 @@ class PetOverlayService : Service() {
     private var dragStartRawY = 0f
     private var dragStartX = 0f
     private var dragStartY = 0f
+    private var velocityTracker: VelocityTracker? = null
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -184,14 +188,22 @@ class PetOverlayService : Service() {
 
     private fun requestSwitch(petId: String, shiny: Boolean) {
         val cur = currentPet ?: return
-        if (cur.id == petId && currentShiny == (shiny && PetRepository.findById(this, petId)?.hasShiny == true)) {
-            if (state == State.EXITING_STOP) {
-                state = State.ENTERING
+        val desiredPet = PetRepository.findById(this, petId) ?: return
+        val desiredShiny = shiny && desiredPet.hasShiny
+
+        // If the requested Pokemon & shiny state matches what is already active,
+        // cancel any pending exit/switch so rapid toggles never spawn stale state.
+        if (cur.id == desiredPet.id && currentShiny == desiredShiny) {
+            pendingPetId = null
+            if (state == State.EXITING_SWITCH || state == State.EXITING_STOP) {
                 targetX = randomInsideX()
+                state = State.ENTERING
+                startLoop()
             }
             return
         }
-        pendingPetId = petId
+
+        pendingPetId = desiredPet.id
         pendingShiny = shiny
         if (state != State.EXITING_SWITCH && state != State.EXITING_STOP) {
             exitDir = nearestExitDirection()
@@ -228,6 +240,7 @@ class PetOverlayService : Service() {
         posX = if (enterFromLeft) -viewW.toFloat() else screenW.toFloat()
         posY = if (pet.flying) computeFlyTargetY() else computeFloorY(pet)
         targetX = randomInsideX()
+        velX = 0f
         velY = 0f
         bobPhase = 0f
         animFrame = 0
@@ -269,7 +282,16 @@ class PetOverlayService : Service() {
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain()
+                // Use raw screen coordinates so velocity isn't skewed by moving the overlay window
+                val rawEvent = MotionEvent.obtain(event)
+                rawEvent.setLocation(event.rawX, event.rawY)
+                velocityTracker?.addMovement(rawEvent)
+                rawEvent.recycle()
+
                 state = State.DRAGGING
+                velX = 0f
                 velY = 0f
                 dragStartRawX = event.rawX
                 dragStartRawY = event.rawY
@@ -280,10 +302,17 @@ class PetOverlayService : Service() {
 
             MotionEvent.ACTION_MOVE -> {
                 if (state == State.DRAGGING) {
+                    val rawEvent = MotionEvent.obtain(event)
+                    rawEvent.setLocation(event.rawX, event.rawY)
+                    velocityTracker?.addMovement(rawEvent)
+                    rawEvent.recycle()
+
                     val dx = event.rawX - dragStartRawX
                     val dy = event.rawY - dragStartRawY
-                    posX = (dragStartX + dx).coerceIn(0f, (screenW - viewW).coerceAtLeast(0).toFloat())
-                    posY = (dragStartY + dy).coerceIn(0f, computeFloorY(pet))
+                    val maxX = (screenW - viewW).coerceAtLeast(0).toFloat()
+                    val maxY = if (pet.flying) (screenH - viewH).coerceAtLeast(0).toFloat() else computeFloorY(pet)
+                    posX = (dragStartX + dx).coerceIn(0f, maxX)
+                    posY = (dragStartY + dy).coerceIn(0f, maxY)
                     applyLayout()
                 }
                 return true
@@ -291,11 +320,31 @@ class PetOverlayService : Service() {
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (state == State.DRAGGING) {
+                    val maxSpeed = 2400f * resources.displayMetrics.density * 0.55f
+                    velocityTracker?.let { vt ->
+                        val rawEvent = MotionEvent.obtain(event)
+                        rawEvent.setLocation(event.rawX, event.rawY)
+                        vt.addMovement(rawEvent)
+                        rawEvent.recycle()
+                        vt.computeCurrentVelocity(1000, maxSpeed)
+                        velX = vt.xVelocity * 0.85f
+                        velY = vt.yVelocity * 0.85f
+                        vt.recycle()
+                    }
+                    velocityTracker = null
+
+                    val speed = hypot(velX, velY)
                     val floor = computeFloorY(pet)
-                    if (!pet.flying && posY < floor - 4f) {
-                        state = State.FALLING
-                        velY = 0f
+                    val shouldThrow = if (pet.flying) {
+                        speed > 140f
                     } else {
+                        posY < floor - 4f || speed > 140f
+                    }
+                    if (shouldThrow) {
+                        state = State.THROWN
+                    } else {
+                        velX = 0f
+                        velY = 0f
                         idleUntilMs = SystemClock.uptimeMillis() + Random.nextLong(1200L, 2800L)
                         state = State.IDLE
                     }
@@ -355,15 +404,73 @@ class PetOverlayService : Service() {
                 animRow = 0
             }
 
-            State.FALLING -> {
-                val gravity = 2100f * resources.displayMetrics.density * 0.55f
-                velY += gravity * dtSec
-                posY += velY * dtSec
-                if (posY >= floorY) {
-                    posY = floorY
-                    velY = 0f
-                    idleUntilMs = nowMs + Random.nextLong(1200L, 2600L)
-                    state = State.IDLE
+            State.THROWN -> {
+                val maxX = (screenW - viewW).coerceAtLeast(0).toFloat()
+                if (pet.flying) {
+                    // Air drag momentum for thrown flyers, then gently return to configured fly height
+                    val maxY = (screenH - viewH).coerceAtLeast(0).toFloat()
+                    posX += velX * dtSec
+                    posY += velY * dtSec
+                    if (posX < 0f) {
+                        posX = 0f
+                        velX = -velX * 0.55f
+                    } else if (posX > maxX) {
+                        posX = maxX
+                        velX = -velX * 0.55f
+                    }
+                    if (posY < 0f) {
+                        posY = 0f
+                        velY = -velY * 0.55f
+                    } else if (posY > maxY) {
+                        posY = maxY
+                        velY = -velY * 0.55f
+                    }
+                    val airDrag = (1f - 2.6f * dtSec).coerceAtLeast(0f)
+                    velX *= airDrag
+                    velY *= airDrag
+                    animRow = if (abs(velX) > 25f) (if (velX > 0f) 2 else 1) else 0
+                    isMoving = abs(velX) > 25f
+                    if (hypot(velX, velY) < 45f) {
+                        velX = 0f
+                        velY = 0f
+                        idleUntilMs = nowMs + Random.nextLong(1000L, 2200L)
+                        state = State.IDLE
+                    }
+                } else {
+                    // Gravity + wall/floor bounce for ground Pokemon
+                    val gravity = 2100f * resources.displayMetrics.density * 0.55f
+                    val minBounceVy = 220f * resources.displayMetrics.density * 0.55f
+                    velY += gravity * dtSec
+                    posX += velX * dtSec
+                    posY += velY * dtSec
+
+                    if (posX < 0f) {
+                        posX = 0f
+                        velX = -velX * 0.6f
+                    } else if (posX > maxX) {
+                        posX = maxX
+                        velX = -velX * 0.6f
+                    }
+                    if (posY < 0f) {
+                        posY = 0f
+                        velY = -velY * 0.45f
+                    }
+                    if (posY >= floorY) {
+                        posY = floorY
+                        if (abs(velY) > minBounceVy) {
+                            velY = -velY * 0.45f
+                            velX *= 0.72f
+                        } else {
+                            velY = 0f
+                            val floorFriction = (1f - 6.5f * dtSec).coerceAtLeast(0f)
+                            velX *= floorFriction
+                            if (abs(velX) < 35f) {
+                                velX = 0f
+                                idleUntilMs = nowMs + Random.nextLong(1200L, 2600L)
+                                state = State.IDLE
+                            }
+                        }
+                    }
                 }
             }
 
@@ -376,12 +483,12 @@ class PetOverlayService : Service() {
                 val offRight = posX >= screenW + 16f
                 if (offLeft || offRight) {
                     if (state == State.EXITING_SWITCH && pendingPetId != null) {
-                        val nextId = pendingPetId!!
-                        val nextShiny = pendingShiny
+                        val nextId = prefs.selectedPetId ?: pendingPetId!!
+                        val nextShiny = prefs.useShiny
                         pendingPetId = null
                         val nextPet = PetRepository.findById(this, nextId)
                         if (nextPet != null) {
-                            // Enter from the same side the previous Pokémon exited
+                            // Enter from the same side the previous Pokemon exited
                             val enterSide = if (offRight) 1 else -1
                             spawnPet(nextPet, nextShiny, fromSide = enterSide)
                             return
@@ -393,15 +500,22 @@ class PetOverlayService : Service() {
             }
         }
 
-        // Smooth flying height tracking (when not being dragged)
-        if (pet.flying && state != State.DRAGGING) {
-            bobPhase += dtSec * 2.2f
+        // Gentle constant-speed flying return to configured height (no sudden snapping)
+        if (pet.flying && state != State.DRAGGING && state != State.THROWN) {
+            bobPhase += dtSec * 2.0f
             val baseTargetY = computeFlyTargetY()
             val maxY = (screenH - viewH).coerceAtLeast(0).toFloat()
-            val targetWithBob = (baseTargetY + sin(bobPhase) * 14f * resources.displayMetrics.density * 0.5f)
-                .coerceIn(0f, maxY)
-            posY += (targetWithBob - posY) * (dtSec * 4.5f).coerceAtMost(1f)
-        } else if (!pet.flying && state != State.DRAGGING && state != State.FALLING) {
+            val bobAmp = 10f * resources.displayMetrics.density * 0.5f
+            val targetWithBob = (baseTargetY + sin(bobPhase) * bobAmp).coerceIn(0f, maxY)
+            val flyVerticalSpeed = 48f * resources.displayMetrics.density * 0.55f
+            val dy = targetWithBob - posY
+            val maxStep = flyVerticalSpeed * dtSec
+            if (abs(dy) <= maxStep) {
+                posY = targetWithBob
+            } else {
+                posY += if (dy > 0f) maxStep else -maxStep
+            }
+        } else if (!pet.flying && state != State.DRAGGING && state != State.THROWN) {
             posY = floorY
         }
 

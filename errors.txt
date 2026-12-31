@@ -1,0 +1,38 @@
+PS C:\Users\MSI\Desktop\Archivos\projects\deskmon> & 'C:\Python313\python.exe' 'c:\Users\MSI\Desktop\Archivos\projects\deskmon\main.py'
+[+] Discord RPC Connected.
+Exception in Tkinter callback
+Traceback (most recent call last):
+  File "C:\Python313\Lib\tkinter\__init__.py", line 2068, in __call__
+    return self.func(*args)
+           ~~~~~~~~~^^^^^^^
+  File "C:\Python313\Lib\tkinter\__init__.py", line 862, in callit
+    func(*args)
+    ~~~~^^^^^^^
+  File "c:\Users\MSI\Desktop\Archivos\projects\deskmon\entities\pet.py", line 4566, in wrapper
+    func(*args)
+    ~~~~^^^^^^^
+  File "c:\Users\MSI\Desktop\Archivos\projects\deskmon\entities\pet.py", line 2656, in physics_loop
+    getattr(self, handler_name)()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "c:\Users\MSI\Desktop\Archivos\projects\deskmon\mechanics\legendaries\keldeo.py", line 509, in _fsm_keldeo_wait_clear
+    if not self.keldeo_particles or self.keldeo_timer <= 0:
+           ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'DesktopPet' object has no attribute 'keldeo_particles'
+Exception in Tkinter callback
+Traceback (most recent call last):
+  File "C:\Python313\Lib\tkinter\__init__.py", line 2068, in __call__
+    return self.func(*args)
+           ~~~~~~~~~^^^^^^^
+  File "C:\Python313\Lib\tkinter\__init__.py", line 862, in callit
+    func(*args)
+    ~~~~^^^^^^^
+  File "c:\Users\MSI\Desktop\Archivos\projects\deskmon\entities\pet.py", line 4566, in wrapper
+    func(*args)
+    ~~~~^^^^^^^
+  File "c:\Users\MSI\Desktop\Archivos\projects\deskmon\entities\pet.py", line 2656, in physics_loop
+    getattr(self, handler_name)()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "c:\Users\MSI\Desktop\Archivos\projects\deskmon\mechanics\legendaries\keldeo.py", line 509, in _fsm_keldeo_wait_clear
+    if not self.keldeo_particles or self.keldeo_timer <= 0:
+           ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'DesktopPet' object has no attribute 'keldeo_particles'

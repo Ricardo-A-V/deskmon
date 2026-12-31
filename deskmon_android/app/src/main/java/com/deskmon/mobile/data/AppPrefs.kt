@@ -28,4 +28,21 @@ class AppPrefs(context: Context) {
     var isEnabled: Boolean
         get() = prefs.getBoolean("is_enabled", false)
         set(value) = prefs.edit().putBoolean("is_enabled", value).apply()
+
+    var favoriteIds: Set<String>
+        get() = prefs.getStringSet("favorite_ids", emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet("favorite_ids", value.toSet()).apply()
+
+    fun toggleFavorite(petId: String): Boolean {
+        val current = favoriteIds.toMutableSet()
+        val added = if (current.contains(petId)) {
+            current.remove(petId)
+            false
+        } else {
+            current.add(petId)
+            true
+        }
+        favoriteIds = current
+        return added
+    }
 }

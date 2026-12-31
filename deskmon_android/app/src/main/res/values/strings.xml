@@ -1,17 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Deskmon Mobile</string>
-    <string name="power_label">Mostrar Pokémon</string>
-    <string name="power_on">Encendida</string>
-    <string name="power_off">Apagada</string>
-    <string name="permission_needed">Necesitas conceder el permiso "Mostrar sobre otras apps" para encenderla.</string>
-    <string name="grant_permission">Conceder permiso</string>
-    <string name="shiny_label">Solo/Modo Shiny</string>
-    <string name="fly_height_label">Altura de vuelo</string>
-    <string name="size_label">Tamaño del Pokémon</string>
-    <string name="ground_offset_label">Altura al caminar</string>
-    <string name="search_hint">Buscar Pokémon…</string>
-    <string name="notif_channel_name">Deskmon activo</string>
-    <string name="notif_title">Deskmon activo</string>
-    <string name="notif_text">%1$s está en pantalla</string>
+    <string name="app_name">DESKMON</string>
+    <string name="app_subtitle_off">OFF · %1$s</string>
+    <string name="app_subtitle_on">ON · %1$s</string>
+    <string name="app_subtitle_exiting">EXITING…</string>
+    <string name="power_on">ON</string>
+    <string name="power_off">OFF</string>
+    <string name="permission_needed">Overlay permission ("Display over other apps") is required to start.</string>
+    <string name="grant_permission">ALLOW</string>
+    <string name="shiny_label">Shiny Mode</string>
+    <string name="fly_height_label">Fly Height</string>
+    <string name="size_label">Size</string>
+    <string name="ground_offset_label">Ground Offset</string>
+    <string name="search_hint">Search Pokemon…</string>
+    <string name="filter_favorites">FAVS</string>
+    <string name="meta_flying">FLYING</string>
+    <string name="meta_ground">GROUND</string>
+    <string name="empty_favorites">No favorites yet.\nTap a heart to save one.</string>
+    <string name="empty_search">No Pokemon found.</string>
+    <string name="notif_channel_name">Deskmon Active</string>
+    <string name="notif_title">Deskmon Active</string>
+    <string name="notif_text">%1$s is roaming your screen</string>
 </resources>

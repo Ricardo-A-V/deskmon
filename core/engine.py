@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from core.save_system import SaveManager
 from core.discord_rpc import DiscordRPC
+from core.pokemon_names import display_species_name
 from entities.pet import DesktopPet
 from entities.interactables import InteractiveBerry, InteractivePokeball, InteractiveMegastone
 from ui.menus import StarterSelectionWindow
@@ -437,7 +438,8 @@ class GameController:
         
         if preselect_pet_data:
             shiny_tag = " ★" if preselect_pet_data.get("is_shiny", False) else ""
-            target_str = f"{preselect_pet_data['species'].capitalize()}{shiny_tag} - lvl.{preselect_pet_data['level']}"
+            species_name = display_species_name(preselect_pet_data["species"])
+            target_str = f"{species_name}{shiny_tag} - lvl.{preselect_pet_data['level']}"
             
             for idx, val in enumerate(self.combo['values']):
                 if val.startswith(target_str):
@@ -452,7 +454,17 @@ class GameController:
         parts = base_str.split(" - lvl.")
         raw_species = parts[0]
         is_shiny_spawn = "★" in raw_species
-        target_species = raw_species.replace(" ★", "").lower()
+        species_label = raw_species.replace(" ★", "")
+        target_species = next(
+            (
+                p["species"]
+                for p in self.save_mgr.data["inventory"]
+                if display_species_name(p["species"]) == species_label
+            ),
+            None,
+        )
+        if target_species is None:
+            return None
         target_level = int(parts[1])
         
         matches = [p for p in self.save_mgr.data["inventory"] if p["species"] == target_species and p["level"] == target_level and p.get("is_shiny", False) == is_shiny_spawn and not p.get("is_egg", False)]
@@ -583,7 +595,8 @@ class GameController:
             self.update_pc_ui()
 
             shiny_tag = " ★" if pet_data.get("is_shiny", False) else ""
-            target_str = f"{pet_data['species'].capitalize()}{shiny_tag} - lvl.{pet_data['level']}"
+            species_name = display_species_name(pet_data["species"])
+            target_str = f"{species_name}{shiny_tag} - lvl.{pet_data['level']}"
             found = False
             for idx, val in enumerate(self.combo['values']):
                 if val.startswith(target_str):
@@ -623,7 +636,7 @@ class GameController:
             # 4. Refresh UI to prevent dropdown crashes
             self.update_pc_ui()
             
-            new_name = f"{active_pet.pet_data['species'].capitalize()}"
+            new_name = display_species_name(active_pet.pet_data["species"])
             for idx, val in enumerate(self.combo['values']):
                 if val.lower().startswith(new_name.lower()):
                     self.combo.current(idx)
@@ -695,7 +708,8 @@ class GameController:
                 if p.get("is_egg", False): continue
                 
                 shiny_tag = " ★" if p.get("is_shiny", False) else ""
-                formatted_list.append(f"{p['species'].capitalize()}{shiny_tag} - lvl.{p['level']}")
+                species_name = display_species_name(p["species"])
+                formatted_list.append(f"{species_name}{shiny_tag} - lvl.{p['level']}")
             
             if not formatted_list:
                 self.full_display_list = ["(Empty)"]
@@ -751,7 +765,17 @@ class GameController:
         raw_species = parts[0]
         
         is_shiny_spawn = "★" in raw_species
-        target_species = raw_species.replace(" ★", "").lower()
+        species_label = raw_species.replace(" ★", "")
+        target_species = next(
+            (
+                p["species"]
+                for p in self.save_mgr.data["inventory"]
+                if display_species_name(p["species"]) == species_label
+            ),
+            None,
+        )
+        if target_species is None:
+            return
         target_level = int(parts[1])
         
         owned_matches = [p for p in self.save_mgr.data["inventory"] if p["species"] == target_species and p["level"] == target_level and p.get("is_shiny", False) == is_shiny_spawn and not p.get("is_egg", False)]
@@ -790,7 +814,7 @@ class GameController:
             mb.showwarning("Operation Denied", "You must store this Pokémon in the PC before releasing it.")
             return
 
-        species_name = pet_to_release['species'].capitalize()
+        species_name = display_species_name(pet_to_release["species"])
         if messagebox.askyesno("Release Entity", f"Are you sure you want to release this {species_name}?\nThis action will destroy its data forever."):
             self.save_mgr.data["inventory"] = [p for p in self.save_mgr.data["inventory"] if p["id"] != pet_to_release["id"]]
             self.save_mgr.save_data()

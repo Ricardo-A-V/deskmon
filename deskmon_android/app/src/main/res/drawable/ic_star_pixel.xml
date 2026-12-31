@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crisp 9x9 pixel-art shiny star -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="9"
+    android:viewportHeight="9">
+    <path
+        android:fillColor="#FFD166"
+        android:pathData="M4,0h1v2h1v1h1v1h2v1H7v1H6v1H5v2H4V7H3V6H2V5H0V4h2V3h1V2h1V0z" />
+    <path
+        android:fillColor="#FFF3C4"
+        android:pathData="M4,2h1v5H4z M2,4h5v1H2z" />
+</vector>

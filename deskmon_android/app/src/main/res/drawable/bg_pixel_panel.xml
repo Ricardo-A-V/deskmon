@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Hard drop shadow -->
+    <item android:top="3dp" android:left="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#05070C" />
+        </shape>
+    </item>
+    <!-- Outer dark pixel outline -->
+    <item android:bottom="3dp" android:right="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/border_outer" />
+        </shape>
+    </item>
+    <!-- Inner retro bevel -->
+    <item android:top="2dp" android:left="2dp" android:bottom="5dp" android:right="5dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/border_inner" />
+        </shape>
+    </item>
+    <!-- Top highlight strip -->
+    <item android:top="2dp" android:left="2dp" android:bottom="5dp" android:right="5dp">
+        <shape android:shape="rectangle">
+            <stroke android:width="1dp" android:color="@color/border_highlight" />
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+    <!-- Panel body -->
+    <item android:top="4dp" android:left="4dp" android:bottom="7dp" android:right="7dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/panel_dark" />
+        </shape>
+    </item>
+</layer-list>

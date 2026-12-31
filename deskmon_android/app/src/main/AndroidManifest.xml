@@ -31,7 +31,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Displays a single user-selected floating Pokémon sprite overlay on screen." />
+                android:value="Displays a single user-selected floating Pokemon sprite overlay on screen." />
         </service>
 
     </application>

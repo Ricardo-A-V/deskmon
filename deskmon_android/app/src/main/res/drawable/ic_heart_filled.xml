@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crisp 11x10 pixel-art filled heart -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="20dp"
+    android:viewportWidth="11"
+    android:viewportHeight="10">
+    <!-- Dark pixel outline -->
+    <path
+        android:fillColor="#090C14"
+        android:pathData="M2,0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1V0z" />
+    <!-- Pink heart fill -->
+    <path
+        android:fillColor="#FF5C7C"
+        android:pathData="M2,1h2v1h1v1h1V2h1V1h2v1h1v3H9v1H8v1H7v1H6v1H5V8H4V7H3V6H2V5H1V2h1V1z" />
+    <!-- Retro specular highlight pixel -->
+    <path
+        android:fillColor="#FFC2CF"
+        android:pathData="M2,2h1v1H2z M3,2h1v1H3z M2,3h1v1H2z" />
+</vector>

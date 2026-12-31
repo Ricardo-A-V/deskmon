@@ -1,52 +1,106 @@
-# Deskmon 💻🐾
+﻿# Deskmon 💻🐾
 
-Deskmon is an interactive desktop Pokémon engine (Desktop Pets) developed in Python using the native `Tkinter` interface. The program generates autonomous Pokémon that interact with your screen's boundaries, simulating a living ecosystem over your Windows applications.
+Deskmon is an interactive desktop Pokemon engine (Desktop Pets) developed in Python using the native `Tkinter` interface, now accompanied by **Deskmon Mobile**, a lightweight native Android overlay app. Both versions let Pokemon roam freely over your screen with crisp pixel-art sprites.
 
-## Structural Features of the Pokémon Ecosystem
+## Desktop Version (Windows)
 
-- **Physics & Locomotion Engine:** Dynamic collisions with the Windows taskbar. Pokémon can walk, remain in idle states, or fly with mathematical oscillation depending on their biology.
-- **Bill's PC (State Manager):** Centralized interface to store your captures, spawn up to 6 simultaneous Pokémon onto the desktop, and manage your team.
-- **RPG Progression & Evolution Trees:** Asynchronous experience (XP) gain based on active screen time (Strict Lv.100 cap). If the Pokémon reaches the required level, it will execute a visual metamorphosis into its next evolutionary stage.
+The desktop program generates autonomous Pokemon that interact with your screen boundaries, simulating a living ecosystem over your Windows applications.
+
+### Structural Features of the Pokemon Ecosystem
+
+- **Physics & Locomotion Engine:** Dynamic collisions with the Windows taskbar. Pokemon can walk, remain idle, be grabbed and dragged, or fly with smooth oscillation depending on their biology.
+- **Massive Roster & Alternate Forms:** **1,455 Pokemon & forms** included — featuring base species, regional/alternate forms, **Mega Evolutions**, and **Gigantamax** forms — with **1,441 Shiny** sprite sets.
+- **Type-Specific Mechanics (All 18 Types):** Custom autonomous behaviors and visual effects for every Pokemon type (`mechanics/types/`): Bug, Dark, Dragon, Electric, Fairy, Fighting, Fire, Flying, Ghost, Grass, Ground, Ice, Normal, Poison, Psychic, Rock, Steel, and Water.
+- **Legendary & Mythical Signature Events:** Dedicated behaviors for legendary/mythical Pokemon and iconic duo encounters (`mechanics/legendaries/`), including Arceus, Dialga, Palkia, Giratina, Rayquaza, Groudon, Kyogre, Deoxys, Mew, Mewtwo, Zygarde, Necrozma, Zacian, Zamazenta, Koraidon, Miraidon, Terapagos, Ultra Beasts, Kitakami trio, Lake Trio, Legendary Birds/Beasts/Regis/Genies, and duo events (Kyogre & Groudon, Rayquaza & Deoxys).
+- **Desktop Trainer Avatar:** Autonomous boy/girl trainer sprite (`entities/trainer.py`) that enters from the side and walks along the Windows taskbar.
+- **Bill's PC (State Manager):** Centralized interface to store your captures, spawn up to 6 simultaneous Pokemon onto the desktop, and manage your team.
+- **RPG Progression & Evolution Trees:** Asynchronous experience (XP) gain based on active screen time (strict Lv.100 cap). Reaching the required level triggers evolution into the next stage.
 - **Genetics & Nature Mechanics:**
-  - **Wild Encounters:** Procedural generation of wild Pokémon that spawn from tall grass or clouds and despawn if not caught in time.
-  - **Shiny Genotype:** Strict 1% mathematical probability calculated at the exact moment of entity generation, featuring exclusive sound effects.
-  - **Breeding:** Pokémon that have reached their final evolutionary stage have a chance to lay Eggs. These will hatch into the base stage of the species after a randomized timer, with an increased probability (20%) of inheriting the Shiny gene.
-- **Item Management:** Support for equipping an _Everstone_ from the PC, mathematically locking the evolution of any species.
+  - **Wild Encounters:** Procedural wild Pokemon spawning from tall grass or clouds and despawning if not caught in time.
+  - **Shiny Genotype:** 1% base probability calculated upon generation, with exclusive sound effects.
+  - **Breeding:** Fully evolved Pokemon can lay Eggs that hatch into the base stage after a randomized timer, with an increased 20% Shiny inheritance rate.
+- **Item Management:** Equip an *Everstone* from the PC to lock any species' evolution.
+- **Discord Rich Presence:** Optional Discord status integration (`core/discord_rpc.py`).
 
-## Environment Requirements
+### Desktop Environment Requirements
 
-To run or compile the source code, a configured Python environment is required:
+- Python 3.10 or higher
+- `Pillow` (PIL): `pip install Pillow`
+- `pygame`: `pip install pygame`
+- *(Optional)* `PyInstaller` to compile the Windows executable: `pip install pyinstaller`
 
-- Python 3.10 or higher.
-- `Pillow` (PIL) library for Alpha-channel sprite rendering: `pip install Pillow`
-- `pygame` library for the audio subsystem and sound effects: `pip install pygame`
-- _(Optional)_ `PyInstaller` if you wish to compile the binary executable: `pip install pyinstaller`
-
-## Directory Architecture
-
-The graphical and audio database is the core of the engine. Any new Pokémon species or resource must strictly follow this immutable structure:
-
-    /game_env
-      ├── /pets
-      │    └── /pikachu
-      │         ├── config.json       # Mathematical logic (XP, evolution, speed)
-      │         ├── idle_0.png        # Spritesheets (Standard frames)
-      │         └── /shiny            # (Optional) Shiny variant spritesheets
-      ├── /sounds                     # Global sound effects (.wav)
-      └── /ui                         # Static UI (Grass, Clouds, Egg, and Pokéballs)
-
-## Build Pipeline
-
-The project includes an autonomous script to generate the distribution binary. You must never upload the `.exe` file directly to the source code repository.
+### Build Pipeline (Windows)
 
 To generate a clean Windows executable:
 
-1.  Open the terminal in the root directory.
-2.  Run: `python build_game.py`
-3.  The engine will audit the code, inject the native icon, package the environment into a single `main.exe` in the root directory, and purge residual caches automatically.
+1. Open a terminal in the root directory.
+2. Run: `python build_game.py`
+3. The script injects the native icon (`game_env/ui/icon.ico`), packages the app into `Deskmon.exe`, and cleans temporary build artifacts automatically.
 
-## Trainer Controls
+### Trainer Controls (Desktop)
 
-- **Right Click (Wild Pokémon):** Throws a Pokéball to attempt capturing the wild Pokémon. If successful, it will be registered in your PC.
-- **Right Click (Owned Pokémon):** Recalls your Pokémon from the desktop and returns it to the PC box.
-- **Double Left Click:** Opens the PC and auto-selects the clicked Pokémon to manage its options (e.g., giving/taking the _Everstone_).
+- **Right Click (Wild Pokemon):** Throws a Pokéball to attempt capturing the wild Pokemon into your PC.
+- **Right Click (Owned Pokemon):** Recalls your Pokemon back to the PC box.
+- **Double Left Click:** Opens the PC and auto-selects the clicked Pokemon to manage its options (e.g., *Everstone*).
+- **Left Click & Drag:** Picks up and moves any Pokemon across the screen.
+
+---
+
+## Deskmon Mobile (Android) 📱
+
+A minimal, battery-friendly native **Kotlin** floating overlay app (`deskmon_android/`) that lets a **single chosen Pokemon** walk or fly over your Android home screen and apps — with no wild encounters, battles, or extra game mechanics.
+
+### Mobile Features
+
+- **Single Active Overlay (`SYSTEM_ALERT_WINDOW`):** Always keeps at most one Pokemon on screen at a time.
+- **Power ON / OFF Switch:**
+  - **ON:** Starts the lightweight foreground service and the selected Pokemon enters from a screen side.
+  - **OFF:** The Pokemon walks or flies off to the nearest edge and shuts down the service (`stopSelf()`) completely once off-screen (**0% background usage**).
+- **Smooth Same-Side Switching:** Selecting another Pokemon (or toggling Shiny) makes the current one exit to the nearest edge, then brings the new one in from that **same side**.
+- **All 1,455 Pokemon + 1,441 Shinies:** Packed via `tools/pack_assets.py` into compact 4×3 nearest-neighbor spritesheets (**~9.4 MB** total).
+- **Retro Pixel-Art Menu:** Dark pixel-bordered UI with monospace typography, crisp double-pixel panels, and pixel heart/star icons.
+- **Favorites & Search Filter:** Tap the **pixel heart** beside any Pokemon to save it to Favorites, and tap **FAVS** next to the search bar to show only favorites (combinable with text search).
+- **Real-Time Adjustments:**
+  - **Shiny Mode** toggle.
+  - **Fly Height** slider (`0%–100%`) for flying species, spanning from bottom to top of the screen with gentle bobbing.
+  - **Size** slider (`10%–100%`, where `50%` equals the default `1.0x` scale).
+  - **Ground Offset** slider (`-100 dp` to `+120 dp`) to align walking Pokemon with any phone's navigation bar.
+- **Grab & Drag:** Touch the Pokemon to pick it up and drag it anywhere (outside touches pass straight through to the app underneath). Ground Pokemon fall back down with gravity when released.
+- **Low Battery Footprint:** Pauses the animation loop automatically when the screen turns off (`ACTION_SCREEN_OFF`).
+- **Adaptive Launcher Icon:** Built from the PC version's `game_env/ui/icon.ico` for crisp display across modern Android launchers.
+
+### Mobile Build Pipeline (Android)
+
+1. *(Optional, to regenerate sprites from `game_env/pets`)*:
+   ```bash
+   python deskmon_android/tools/pack_assets.py
+   ```
+2. Build the APK from `deskmon_android/`:
+   ```bash
+   gradlew assembleDebug
+   ```
+   Output APK: `deskmon_android/app/build/outputs/apk/debug/deskmon mobile installer.apk`
+
+> **Note on Lock Screen:** For security, Android 8+ blocks standard floating overlays (`TYPE_APPLICATION_OVERLAY`) on the lock screen and quick settings shade.
+
+---
+
+## Directory Architecture
+
+    /deskmon
+      ├── core/                 # Engine loop, overlays, save system, Discord RPC
+      ├── entities/             # Pet, Animator, Trainer, Interactables
+      ├── mechanics/
+      │    ├── types/           # All 18 type-specific behaviors
+      │    └── legendaries/     # Legendary, Mythical & Duo signature events
+      ├── ui/                   # PC & desktop menus
+      ├── game_env/
+      │    ├── pets/            # 1,455 species/forms (config.json, sprites, /shiny)
+      │    ├── sounds/          # Global sound effects (.wav)
+      │    ├── trainer_sprites_boy/ & trainer_sprites_girl/
+      │    └── ui/              # Static UI assets & icon.ico
+      ├── deskmon_android/      # Native Kotlin Android overlay app
+      │    ├── tools/pack_assets.py
+      │    └── app/src/main/    # Kotlin code, pixel-art resources, packed sprites
+      ├── build_game.py         # Windows executable builder
+      └── main.py               # Desktop entry point
