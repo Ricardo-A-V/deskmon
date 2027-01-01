@@ -1068,7 +1068,9 @@ class PetOverlayService : Service() {
         if (keepGrounded) {
             // Keep horizontally centered while resizing
             posX += (oldW - viewW) / 2f
-            if (!pet.flying) {
+            if (state == State.THROWN) {
+                posY += (oldH - viewH) / 2f
+            } else if (!pet.flying) {
                 posY += (oldH - viewH) / 2f
                 when (climbingSurface) {
                     ClimbingSurface.FLOOR -> posY = computeFloorY(pet)
