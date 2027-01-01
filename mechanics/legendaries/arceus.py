@@ -2,6 +2,7 @@ import math
 import random
 import time
 import tkinter as tk
+from PIL import Image, ImageTk
 
 
 class ArceusMechanics:
@@ -93,7 +94,8 @@ class ArceusMechanics:
         },
         "dark": {
             "form": "arceus_17", "label": "DK", "plate": "#504038",
-            "highlight": "#A89078", "colors": ("#A89078", "#504038", "#E0D0B8"),
+            "highlight": "#A89078",
+            "colors": ("#17131F", "#241D2D", "#352B40"),
             "force": 1.1, "pulse_duration": 132,
         },
         "fairy": {
@@ -174,6 +176,20 @@ class ArceusMechanics:
         self.arceus_special_attacks = []
         self.arceus_projectiles = []
         self.arceus_special_beams = []
+        self.arceus_bug_beams = []
+        self.arceus_bug_webs = {}
+        self.arceus_bug_targets = []
+        self.arceus_bug_hang_timers_started = False
+        self.arceus_shadow_launch_queue = []
+        self.arceus_shadow_targets = {}
+        self.arceus_shadow_expected_hits = {}
+        self.arceus_shadow_hit_counts = {}
+        self.arceus_shadow_clones = []
+        self.arceus_shadow_absorb_tick = 0
+        self.arceus_shadow_launch_tick = 0
+        self.arceus_shadow_post_launch_timer = None
+        self.arceus_shadow_attack_started = False
+        self.arceus_shadow_sprite_cache = {}
         self.arceus_psychic_lock_targets = []
         self.arceus_solar_queue = []
         self.arceus_solar_charge_target = None
@@ -418,6 +434,7 @@ class ArceusMechanics:
                     self.arceus_type_profile["highlight"],
                     "#FFFFFF",
                 ],
+                preserve_state=True,
             )
         self._arceus_set_type_properties(self.arceus_selected_type)
         targets = self._arceus_valid_targets()
@@ -432,6 +449,12 @@ class ArceusMechanics:
                 target for target in targets[:10]
                 for _ in range(random.randint(1, 3))
             ]
+        elif self.arceus_type_profile["style"] == "swarm":
+            self.arceus_target_queue = list(targets)
+            self.arceus_bug_targets = list(targets)
+        elif self.arceus_type_profile["style"] == "shadow":
+            self.arceus_target_queue = []
+            self._arceus_prepare_shadow_attack(targets)
         else:
             self.arceus_target_queue = targets[:10]
         self.arceus_pillar_launch_cooldown = 0
@@ -439,9 +462,39 @@ class ArceusMechanics:
         self.current_state = "arceus_judgment"
         self.arceus_judgment_tick = 0
         if self.arceus_type_profile["style"] not in [
-            "lightning", "vines", "psychic",
+            "lightning", "vines", "psychic", "swarm", "shadow",
         ]:
             self._arceus_create_beam()
+
+    def _arceus_prepare_shadow_attack(self, targets):
+        self.arceus_shadow_targets = {
+            id(target): target for target in targets
+        }
+        remaining_hits = {
+            id(target): random.randint(5, 10)
+            for target in targets
+        }
+        self.arceus_shadow_expected_hits = dict(remaining_hits)
+        self.arceus_shadow_hit_counts = {
+            target_id: 0 for target_id in remaining_hits
+        }
+        previous_target_id = None
+        while remaining_hits:
+            target_ids = list(remaining_hits)
+            random.shuffle(target_ids)
+            if (
+                len(target_ids) > 1
+                and target_ids[0] == previous_target_id
+            ):
+                target_ids[0], target_ids[1] = target_ids[1], target_ids[0]
+            for target_id in target_ids:
+                self.arceus_shadow_launch_queue.append(
+                    self.arceus_shadow_targets[target_id]
+                )
+                remaining_hits[target_id] -= 1
+                previous_target_id = target_id
+                if remaining_hits[target_id] == 0:
+                    del remaining_hits[target_id]
 
     def _arceus_valid_targets(self):
         if not getattr(self, "get_all_pets", None):
@@ -513,7 +566,26 @@ class ArceusMechanics:
         self.arceus_orbit_transition = {
             "particles": particles,
             "tick": 0,
+            "duration": 30 if type_name == "dark" else 60,
         }
+        if type_name == "dark":
+            base_radius = min(
+                self.arceus_monitor_width, self.arceus_monitor_height,
+            )
+            for ring_index, ring in enumerate(self.arceus_rings):
+                ring_radius = base_radius * (0.12 + ring_index * 0.06)
+                ring["shadow_orbits"] = [
+                    {
+                        "angle": random.uniform(0, math.tau),
+                        "base_radius": ring_radius,
+                        "radius": ring_radius * random.uniform(0.65, 1.3),
+                        "target_radius": ring_radius * random.uniform(0.65, 1.3),
+                        "angular_speed": random.choice((-1, 1))
+                        * random.uniform(0.12, 0.42),
+                        "next_turn": random.randint(3, 10),
+                    }
+                    for _ in ring["ids"]
+                ]
 
     @staticmethod
     def _arceus_blend_orbit_color(start, end, amount):
@@ -611,6 +683,39 @@ class ArceusMechanics:
                 anchor_y + (progress - 0.5) * height
                 + math.sin(angle) * helix_radius * 0.35,
             )
+        elif type_name == "bug":
+            web_ring = particle_index // 12
+            web_node = particle_index % 12
+            angle = (
+                math.tau * web_node / 12
+                + self.arceus_orbit_tick * 0.018
+            )
+            radius = (
+                min(self.arceus_monitor_width, self.arceus_monitor_height)
+                * (0.07 + 0.065 * web_ring)
+                * self.arceus_orbit_scale
+            )
+        elif type_name == "dark":
+            orbit = ring["shadow_orbits"][index]
+            if self.arceus_orbit_tick >= orbit["next_turn"]:
+                orbit["angular_speed"] = random.choice((-1, 1)) * random.uniform(
+                    0.12, 0.48,
+                )
+                orbit["target_radius"] = (
+                    orbit["base_radius"] * random.uniform(0.5, 1.35)
+                )
+                orbit["next_turn"] = (
+                    self.arceus_orbit_tick + random.randint(3, 10)
+                )
+            orbit["angle"] += orbit["angular_speed"]
+            orbit["radius"] += (
+                orbit["target_radius"] - orbit["radius"]
+            ) * 0.14
+            radius = orbit["radius"] * self.arceus_orbit_scale
+            return (
+                anchor_x + math.cos(orbit["angle"]) * radius,
+                anchor_y + math.sin(orbit["angle"]) * radius * 0.58,
+            )
         else:
             type_index = self.ARCEUS_TYPE_ORDER.index(type_name)
             lobes = 2 + type_index % 5
@@ -635,6 +740,10 @@ class ArceusMechanics:
                     self.arceus_type_profile["style"] == "vines"
                     and self._arceus_solar_attacks_pending()
                 )
+                or (
+                    self.arceus_type_profile["style"] == "swarm"
+                    and not self._arceus_bug_targets_hanging()
+                )
             )
         )
         if self.current_state == "arceus_descending" and not waiting_to_descend:
@@ -647,7 +756,9 @@ class ArceusMechanics:
         transition_progress = 1
         if transition:
             transition["tick"] += 1
-            transition_progress = min(1, transition["tick"] / 60)
+            transition_progress = min(
+                1, transition["tick"] / transition["duration"],
+            )
             transition_progress = (
                 transition_progress * transition_progress
                 * (3 - 2 * transition_progress)
@@ -674,9 +785,10 @@ class ArceusMechanics:
                         start = transition["particles"][particle_index]
                         x += (start["x"] - x) * (1 - transition_progress)
                         y += (start["y"] - y) * (1 - transition_progress)
-                        color = self._arceus_blend_orbit_color(
-                            start["color"], color, transition_progress,
-                        )
+                        if self.arceus_orbit_type != "dark":
+                            color = self._arceus_blend_orbit_color(
+                                start["color"], color, transition_progress,
+                            )
                     canvas.itemconfig(item, fill=color)
                 else:
                     angle = ring["phase"] + math.tau * index / count
@@ -689,7 +801,7 @@ class ArceusMechanics:
                     size = start_size + (size - start_size) * transition_progress
                 canvas.coords(item, x, y, x + size, y + size)
                 particle_index += 1
-        if transition and transition["tick"] >= 60:
+        if transition and transition["tick"] >= transition["duration"]:
             self.arceus_orbit_transition = None
 
         alive = []
@@ -734,6 +846,25 @@ class ArceusMechanics:
                     ) < 28:
                         particle["fading"] = True
                         particle["fade_age"] = 0
+            elif particle["type"] == "shadow_absorb":
+                if not particle["fading"]:
+                    dx, dy = anchor_x - particle["x"], anchor_y - particle["y"]
+                    distance = max(1.0, math.hypot(dx, dy))
+                    if distance <= particle["speed"]:
+                        particle["fading"] = True
+                        particle["fade_age"] = 0
+                    else:
+                        swirl = math.sin(
+                            particle["age"] * 0.16 + particle["phase"],
+                        ) * particle["swirl"]
+                        particle["x"] += (
+                            dx / distance * particle["speed"]
+                            - dy / distance * swirl
+                        )
+                        particle["y"] += (
+                            dy / distance * particle["speed"]
+                            + dx / distance * swirl
+                        )
             elif not particle["fading"]:
                 particle["x"] += particle["vx"]
                 particle["y"] += particle["vy"]
@@ -1205,7 +1336,7 @@ class ArceusMechanics:
         )
 
     def _arceus_spawn_pixel_burst(
-        self, x, y, colors, count, min_speed, max_speed, gravity,
+        self, x, y, colors, count, min_speed, max_speed, gravity, owner=None,
     ):
         for _ in range(count):
             angle = random.uniform(0, math.tau)
@@ -1223,14 +1354,178 @@ class ArceusMechanics:
                 "gravity": gravity, "size": size, "age": 0,
                 "grow_frames": 3, "fade_frames": 15, "fade_age": 0,
                 "fading": False, "life": 30, "type": "impact",
+                "owner": owner,
             })
+
+    def _arceus_start_bug_attack(self, target):
+        if target.current_state in ["exiting", "dragged"]:
+            return
+        if hasattr(target, "interrupt_current_state"):
+            target.interrupt_current_state()
+
+        target.arceus_source = self
+        target.v_x_velocity = (
+            (1 if target.x + target.size_w / 2 >= self.x + self.size_w / 2 else -1)
+            * random.uniform(2, 3.5)
+        )
+        target.v_y_velocity = -random.uniform(38, 44)
+        target.anchored_hwnd = None
+        target.anchored_rect = None
+        target.climbing_surface = "floor"
+        target.surface_angle = 0
+        target.current_state = "arceus_bug_launched"
+        self.arceus_victims[id(target)] = target
+
+        x = target.x - self.arceus_screen_left + target.size_w / 2
+        colors = (
+            self.arceus_type_profile["plate"],
+            self.arceus_type_profile["highlight"],
+            self.arceus_type_profile["colors"][2],
+            "#FFFFFF", "#FFFFFF",
+        )
+        widths = (180, 132, 88, 48, 20)
+        ids = [
+            self.arceus_vfx_canvas.create_rectangle(
+                x - width / 2, 0, x + width / 2, 0,
+                fill=color, outline="",
+                stipple="gray50" if index == 0 else "",
+            )
+            for index, (color, width) in enumerate(
+                zip(colors, widths)
+            )
+        ]
+        self.arceus_bug_beams.append({
+            "ids": ids, "target": target, "age": 0, "widths": widths,
+        })
+
+    def _arceus_update_bug_beams(self):
+        alive = []
+        for beam in self.arceus_bug_beams:
+            target = beam["target"]
+            if target.current_state == "exiting":
+                for item in beam["ids"]:
+                    self.arceus_vfx_canvas.delete(item)
+                self._arceus_forget_exiting_bug_target(target)
+                continue
+            if target.current_state == "dragged":
+                for item in beam["ids"]:
+                    self.arceus_vfx_canvas.delete(item)
+                continue
+            beam["age"] += 1
+            if beam["age"] >= 18:
+                for item in beam["ids"]:
+                    self.arceus_vfx_canvas.delete(item)
+                continue
+            pulse = 0.9 + 0.1 * math.sin(beam["age"] * 0.7)
+            fade = min(1, (18 - beam["age"]) / 5)
+            x = target.x - self.arceus_screen_left + target.size_w / 2
+            for item, width in zip(beam["ids"], beam["widths"]):
+                half_width = width * pulse * fade / 2
+                self.arceus_vfx_canvas.coords(
+                    item, x - half_width, 0,
+                    x + half_width, self.arceus_screen_height,
+                )
+            alive.append(beam)
+        self.arceus_bug_beams = alive
+
+    def _arceus_update_bug_webs(self):
+        for web in list(self.arceus_bug_webs.values()):
+            target = web["target"]
+            if target.current_state == "exiting":
+                self._arceus_forget_exiting_bug_target(target)
+                continue
+            if target.current_state == "dragged":
+                self._arceus_remove_bug_web(target)
+                continue
+            if target.current_state == "arceus_bug_web_drop":
+                web["progress"] = min(1, web["progress"] + 0.3)
+            else:
+                web["progress"] = 1
+            x = target.x - self.arceus_screen_left + target.size_w / 2
+            y = (
+                target.y - self.arceus_screen_top
+                + target.size_h * 0.65
+            )
+            self.arceus_vfx_canvas.coords(
+                web["ids"][0], x, 0, x, max(0, y) * web["progress"],
+            )
+
+    def _arceus_remove_bug_web(self, target):
+        web = self.arceus_bug_webs.pop(id(target), None)
+        if web:
+            for item in web["ids"]:
+                self.arceus_vfx_canvas.delete(item)
+        alive_beams = []
+        for beam in self.arceus_bug_beams:
+            if beam["target"] is target:
+                for item in beam["ids"]:
+                    self.arceus_vfx_canvas.delete(item)
+            else:
+                alive_beams.append(beam)
+        self.arceus_bug_beams = alive_beams
+        alive_particles = []
+        for particle in self.arceus_particles:
+            if particle.get("owner") is target:
+                self.arceus_vfx_canvas.delete(particle["id"])
+            else:
+                alive_particles.append(particle)
+        self.arceus_particles = alive_particles
+
+    def _arceus_forget_exiting_bug_target(self, target):
+        self.arceus_victims.pop(id(target), None)
+        self._arceus_remove_bug_web(target)
+        target._arceus_clear_victim_attrs()
+
+    def _arceus_start_bug_web_drop(self, target):
+        if target.current_state != "arceus_bug_launched":
+            return
+        target.arceus_bug_apex_y = target.y
+        target.arceus_bug_hang_y = (
+            self.arceus_screen_top
+            + self.arceus_screen_height * random.uniform(0.125, 0.25)
+        )
+        target.arceus_bug_web_tick = 0
+        target.current_state = "arceus_bug_web_drop"
+        x = target.x - self.arceus_screen_left + target.size_w / 2
+        ids = [
+            self.arceus_vfx_canvas.create_line(
+                x, 0, x, 0, fill="#E8E8E8", width=2,
+            )
+        ]
+        self.arceus_bug_webs[id(target)] = {
+            "target": target, "ids": ids, "progress": 0,
+        }
+
+    def _arceus_bug_targets_hanging(self):
+        return (
+            not self.arceus_target_queue
+            and all(
+                target.current_state == "arceus_bug_hanging"
+                or (
+                    id(target) not in self.arceus_victims
+                    and target.current_state in [
+                        "dragged", "exiting", "falling", "thrown",
+                    ]
+                )
+                for target in self.arceus_bug_targets
+            )
+        )
+
+    def _arceus_start_bug_hang_timers(self):
+        if self.arceus_bug_hang_timers_started:
+            return
+        self.arceus_bug_hang_timers_started = True
+        for target in self.arceus_victims.values():
+            target.arceus_bug_hang_timer = random.randint(500, 1000)
 
     def _arceus_start_special_attack(self, target):
         if id(target) in self.arceus_hit_targets:
             return
         self.arceus_hit_targets.add(id(target))
         style = self.arceus_type_profile["style"]
-        if style == "lightning":
+        if style == "swarm":
+            self._arceus_start_bug_attack(target)
+        elif style == "lightning":
             self.arceus_special_attacks.append({
                 "kind": "electric", "target": target,
                 "remaining": random.randint(4, 8), "cooldown": 0,
@@ -1245,6 +1540,200 @@ class ArceusMechanics:
                 "kind": "psychic", "target": target,
                 "remaining": random.randint(1, 3), "cooldown": 0,
             })
+
+    def _arceus_spawn_shadow_absorb(self):
+        anchor_x, anchor_y = self._arceus_orbit_anchor()
+        colors = ("#17131F", "#211B2A", "#30263A")
+        max_radius = min(
+            self.arceus_screen_width, self.arceus_screen_height,
+        ) * 0.25
+        for _ in range(12):
+            angle = random.uniform(0, math.tau)
+            radius = random.uniform(max_radius * 0.45, max_radius)
+            x = min(
+                self.arceus_screen_width,
+                max(0, anchor_x + math.cos(angle) * radius),
+            )
+            y = min(
+                self.arceus_screen_height,
+                max(0, anchor_y + math.sin(angle) * radius),
+            )
+            dx, dy = anchor_x - x, anchor_y - y
+            distance = max(1, math.hypot(dx, dy))
+            speed = random.uniform(24, 40)
+            swirl = random.uniform(4, 9)
+            self.arceus_particles.append({
+                "id": self.arceus_vfx_canvas.create_rectangle(
+                    x, y, x + 1, y + 1,
+                    fill=random.choice(colors), outline="",
+                ),
+                "x": x, "y": y,
+                "vx": dx / distance * speed - dy / distance * swirl,
+                "vy": dy / distance * speed + dx / distance * swirl,
+                "gravity": 0, "size": random.choice([9, 13, 17]),
+                "speed": speed, "swirl": swirl,
+                "phase": random.uniform(0, math.tau),
+                "age": 0, "grow_frames": 4,
+                "fade_frames": 12, "fade_age": 0,
+                "fading": False, "life": 90, "type": "shadow_absorb",
+            })
+
+    def _arceus_shadow_clone_image(self, frame_index, angle):
+        frames = getattr(
+            getattr(self, "animator", None), "frames_walk_right", (),
+        )
+        if not frames:
+            raise RuntimeError("Arceus shadow clones require walk animation frames")
+        facing_left = math.cos(angle) < 0
+        relative_angle = angle - (math.pi if facing_left else 0)
+        relative_angle = (relative_angle + math.pi) % math.tau - math.pi
+        angle_bucket = round(math.degrees(relative_angle) / 10)
+        key = (frame_index % len(frames), facing_left, angle_bucket)
+        image = self.arceus_shadow_sprite_cache.get(key)
+        if image is None:
+            frame = frames[key[0]]
+            silhouette = Image.new("RGBA", frame.size, (25, 9, 39, 235))
+            silhouette.putalpha(
+                frame.getchannel("A").point(lambda alpha: alpha * 4 // 5),
+            )
+            if facing_left:
+                silhouette = silhouette.transpose(
+                    Image.Transpose.FLIP_LEFT_RIGHT,
+                )
+            silhouette = silhouette.rotate(
+                -angle_bucket * 10,
+                resample=Image.Resampling.NEAREST,
+                expand=False,
+            )
+            image = ImageTk.PhotoImage(
+                silhouette, master=self.arceus_vfx_canvas,
+            )
+            self.arceus_shadow_sprite_cache[key] = image
+        return image, key
+
+    def _arceus_launch_shadow_clone(self, target):
+        if target.current_state in ["exiting", "dragged"]:
+            return
+        phase = random.uniform(0, math.tau)
+        radius = random.uniform(35, 75)
+        x = (
+            self.x - self.arceus_screen_left + self.size_w / 2
+            + math.cos(phase) * radius
+        )
+        y = (
+            self.y - self.arceus_screen_top + self.size_h / 2
+            + math.sin(phase) * radius * 0.58
+        )
+        target_x = target.x - self.arceus_screen_left + target.size_w / 2
+        target_y = target.y - self.arceus_screen_top + target.size_h / 2
+        angle = math.atan2(target_y - y, target_x - x)
+        image, image_key = self._arceus_shadow_clone_image(0, angle)
+        image_id = self.arceus_vfx_canvas.create_image(
+            x, y, image=image, anchor=tk.CENTER,
+        )
+        self.arceus_shadow_clones.append({
+            "id": image_id, "image": image, "image_key": image_key,
+            "target": target, "x": x, "y": y,
+            "speed": random.uniform(120, 190),
+            "frame_tick": 0,
+        })
+
+    def _arceus_update_shadow_attack(self):
+        if not self.arceus_shadow_attack_started:
+            if self.arceus_shadow_absorb_tick % 4 == 0:
+                self._arceus_spawn_shadow_absorb()
+            self.arceus_shadow_absorb_tick += 1
+            if self.arceus_shadow_absorb_tick >= 134:
+                self.arceus_shadow_attack_started = True
+            return
+
+        if self.arceus_shadow_launch_queue:
+            if self.arceus_shadow_launch_tick % 2 == 0:
+                target = self.arceus_shadow_launch_queue.pop(0)
+                self._arceus_launch_shadow_clone(target)
+            self.arceus_shadow_launch_tick += 1
+        elif self.arceus_shadow_post_launch_timer is None:
+            self.arceus_shadow_post_launch_timer = 34
+        elif self.arceus_shadow_post_launch_timer > 0:
+            self.arceus_shadow_post_launch_timer -= 1
+
+    def _arceus_update_shadow_clones(self):
+        if not self.arceus_shadow_clones:
+            return
+        frames = self.animator.frames_walk_right
+        alive = []
+        for clone in self.arceus_shadow_clones:
+            target = clone["target"]
+            if target.current_state in ["exiting", "dragged"]:
+                self.arceus_vfx_canvas.delete(clone["id"])
+                continue
+            target_x = target.x - self.arceus_screen_left + target.size_w / 2
+            target_y = target.y - self.arceus_screen_top + target.size_h / 2
+            dx, dy = target_x - clone["x"], target_y - clone["y"]
+            distance = math.hypot(dx, dy)
+            if distance <= clone["speed"] + target.size_w / 2:
+                self._arceus_hit_shadow_target(target, dx, dy)
+                self.arceus_vfx_canvas.delete(clone["id"])
+                continue
+            clone["x"] += dx / distance * clone["speed"]
+            clone["y"] += dy / distance * clone["speed"]
+            clone["frame_tick"] += 1
+            frame_index = (
+                clone["frame_tick"] // 4
+            ) % len(frames)
+            angle = math.atan2(dy, dx)
+            image, image_key = self._arceus_shadow_clone_image(
+                frame_index, angle,
+            )
+            if image_key != clone["image_key"]:
+                self.arceus_vfx_canvas.itemconfig(
+                    clone["id"], image=image,
+                )
+                clone["image"] = image
+                clone["image_key"] = image_key
+            self.arceus_vfx_canvas.coords(
+                clone["id"], clone["x"], clone["y"],
+            )
+            alive.append(clone)
+        self.arceus_shadow_clones = alive
+
+    def _arceus_hit_shadow_target(self, target, dx, dy):
+        if target.current_state in ["exiting", "dragged"]:
+            return
+        if hasattr(target, "interrupt_current_state"):
+            target.interrupt_current_state()
+        target.current_state = "thrown"
+        target.v_x_velocity = (
+            (1 if dx >= 0 else -1) * random.uniform(28, 38)
+        )
+        target.v_y_velocity = -random.uniform(18, 26) - abs(dy) * 0.02
+        target.anchored_hwnd = None
+        target.anchored_rect = None
+        target.climbing_surface = "floor"
+        target.surface_angle = 0
+        target_id = id(target)
+        self.arceus_hit_targets.add(target_id)
+        self.arceus_shadow_hit_counts[target_id] += 1
+        self._arceus_spawn_pixel_burst(
+            target.x - self.arceus_screen_left + target.size_w / 2,
+            target.y - self.arceus_screen_top + target.size_h / 2,
+            ("#17131F", "#292331", "#44394F", "#655A70"),
+            16, 2, 8, 0.05, owner=target,
+        )
+
+    def _arceus_shadow_attack_complete(self):
+        return (
+            self.arceus_shadow_attack_started
+            and not self.arceus_shadow_launch_queue
+            and not self.arceus_shadow_clones
+            and self.arceus_shadow_post_launch_timer == 0
+            and all(
+                target.current_state in ["dragged", "exiting"]
+                or self.arceus_shadow_hit_counts[target_id]
+                >= self.arceus_shadow_expected_hits[target_id]
+                for target_id, target in self.arceus_shadow_targets.items()
+            )
+        )
 
     def _arceus_launch_projectile(self, target, kind):
         x = self.x - self.arceus_screen_left + self.size_w / 2
@@ -1718,6 +2207,9 @@ class ArceusMechanics:
     def _arceus_update_type_effects(self):
         self._arceus_update_fighting_beams()
         self._arceus_update_special_attacks()
+        self._arceus_update_bug_beams()
+        self._arceus_update_bug_webs()
+        self._arceus_update_shadow_clones()
         if getattr(self, "beast_particles", None):
             self._process_beast_particles()
             self.arceus_water_waves = [
@@ -1912,10 +2404,21 @@ class ArceusMechanics:
     def _fsm_arceus_judgment(self):
         self._arceus_update_visuals()
         self._arceus_update_beam(self.arceus_judgment_tick)
-        if self.arceus_type_profile["style"] in [
-            "lightning", "vines", "psychic",
+        style = self.arceus_type_profile["style"]
+        if style == "shadow":
+            self._arceus_update_shadow_attack()
+        elif style in [
+            "lightning", "vines", "psychic", "swarm",
         ]:
-            if self.arceus_judgment_tick % 12 == 0:
+            attack_interval = 67 if style == "swarm" else 12
+            attack_due = self.arceus_judgment_tick % attack_interval == 0
+            if (
+                attack_due
+                and (
+                    style != "swarm"
+                    or self.arceus_judgment_tick > 0
+                )
+            ):
                 while self.arceus_target_queue:
                     target = self.arceus_target_queue.pop(0)
                     if target.current_state not in ["exiting", "dragged"]:
@@ -1923,18 +2426,26 @@ class ArceusMechanics:
                         break
         else:
             self._arceus_schedule_target_pillar()
-        if self.arceus_type_profile["style"] not in [
-            "lightning", "vines", "psychic",
-        ]:
+        if style not in ["lightning", "vines", "psychic", "swarm", "shadow"]:
             self._arceus_update_target_pillars()
         self._arceus_update_type_effects()
         self.arceus_judgment_tick += 1
-        if self.arceus_judgment_tick >= 120:
+        if style == "shadow":
+            if self._arceus_shadow_attack_complete():
+                self.current_state = "arceus_descending"
+        elif self.arceus_judgment_tick >= 120:
             for item in self.arceus_beam_ids:
                 self.arceus_vfx_canvas.delete(item)
             self.arceus_beam_ids = []
             self.arceus_trail_tick = 0
-            if (
+            if style == "swarm":
+                if (
+                    not self.arceus_target_queue
+                    and self._arceus_bug_targets_hanging()
+                ):
+                    self._arceus_start_bug_hang_timers()
+                    self.current_state = "arceus_descending"
+            elif (
                 not self._arceus_attacks_pending()
                 and self._arceus_psychic_targets_inverted()
             ):
@@ -1985,7 +2496,7 @@ class ArceusMechanics:
         )
         self.x = target_x
         if self.arceus_type_profile["style"] not in [
-            "lightning", "vines", "psychic",
+            "lightning", "vines", "psychic", "swarm", "shadow",
         ]:
             self._arceus_schedule_target_pillar()
         if (
@@ -1993,6 +2504,10 @@ class ArceusMechanics:
             or (
                 self.arceus_type_profile["style"] == "vines"
                 and self._arceus_solar_attacks_pending()
+            )
+            or (
+                self.arceus_type_profile["style"] == "swarm"
+                and not self._arceus_bug_targets_hanging()
             )
         ):
             self._arceus_update_visuals()
@@ -2108,6 +2623,76 @@ class ArceusMechanics:
             self.v_y_velocity = -12.0
         self.update_position()
         self.schedule_loop(20, self.physics_loop)
+
+    def _fsm_arceus_bug_launched(self):
+        source = getattr(self, "arceus_source", None)
+        if source is None or self.current_state == "dragged":
+            self._arceus_release_bug_target(self)
+            return
+        self.x += self.v_x_velocity
+        self.y += self.v_y_velocity
+        self.v_x_velocity *= 0.94
+        self.v_y_velocity += 2.4
+        self.x = max(
+            self.v_x,
+            min(self.v_x + self.v_width - self.size_w, self.x),
+        )
+        if self.v_y_velocity >= 0:
+            source._arceus_start_bug_web_drop(self)
+        self.update_position()
+        self.schedule_loop(20, self.physics_loop)
+
+    def _fsm_arceus_bug_web_drop(self):
+        self.arceus_bug_web_tick += 1
+        progress = min(1, max(0, (self.arceus_bug_web_tick - 2) / 10))
+        progress = progress * progress * (3 - 2 * progress)
+        self.y = (
+            self.arceus_bug_apex_y
+            + (self.arceus_bug_hang_y - self.arceus_bug_apex_y) * progress
+        )
+        self.surface_angle = 180 * progress
+        if self.arceus_bug_web_tick >= 12:
+            source = self.arceus_source
+            self.y = self.arceus_bug_hang_y
+            self.surface_angle = 180
+            self.v_x_velocity = 0.0
+            self.v_y_velocity = 0.0
+            self.current_state = "arceus_bug_hanging"
+            self.arceus_bug_hang_timer = None
+            x = self.x - source.arceus_screen_left + self.size_w / 2
+            y = self.y - source.arceus_screen_top
+            source._arceus_spawn_pixel_burst(
+                x, y, ("#E8E8E8", "#FFFFFF", "#A8A8A8"),
+                24, 2, 8, 0.08, owner=self,
+            )
+        self.update_position()
+        self.schedule_loop(20, self.physics_loop)
+
+    def _fsm_arceus_bug_hanging(self):
+        if self.arceus_bug_hang_timer is not None:
+            self.arceus_bug_hang_timer -= 1
+            if self.arceus_bug_hang_timer <= 0:
+                self._arceus_release_bug_target(self)
+        else:
+            self.surface_angle = 180
+        self.update_position()
+        self.schedule_loop(20, self.physics_loop)
+
+    def _arceus_release_bug_target(self, target):
+        source = getattr(target, "arceus_source", None)
+        if source is not None:
+            source.arceus_victims.pop(id(target), None)
+            source._arceus_remove_bug_web(target)
+        target.surface_angle = (
+            180 if getattr(target, "gravity_inverted", False) else 0
+        )
+        target.v_x_velocity = 0.0
+        target.v_y_velocity = 0.0
+        target.anchored_hwnd = None
+        target.anchored_rect = None
+        target.climbing_surface = "floor"
+        target.current_state = "falling"
+        target._arceus_clear_victim_attrs()
 
     def _fsm_arceus_victim_lifted(self):
         self.arceus_lift_timer -= 1
@@ -2245,6 +2830,8 @@ class ArceusMechanics:
             "arceus_psychic_fall_timer",
             "arceus_psychic_fall_origin_x",
             "arceus_psychic_fall_origin_y",
+            "arceus_bug_apex_y", "arceus_bug_hang_y",
+            "arceus_bug_web_tick", "arceus_bug_hang_timer",
         ]:
             if hasattr(self, attr):
                 delattr(self, attr)
@@ -2253,6 +2840,17 @@ class ArceusMechanics:
         source = getattr(self, "arceus_source", None)
         if source and hasattr(source, "arceus_victims"):
             source.arceus_victims.pop(id(self), None)
+        if self.current_state in [
+            "arceus_bug_launched", "arceus_bug_web_drop",
+            "arceus_bug_hanging",
+        ]:
+            if source and hasattr(source, "_arceus_remove_bug_web"):
+                source._arceus_remove_bug_web(self)
+            self.surface_angle = (
+                180 if getattr(self, "gravity_inverted", False) else 0
+            )
+            self.v_x_velocity = 0.0
+            self.v_y_velocity = 0.0
         if self.current_state in [
             "arceus_psychic_levitated", "arceus_psychic_fall",
         ]:
@@ -2272,7 +2870,8 @@ class ArceusMechanics:
         if getattr(self, "current_state", "") in [
             "arceus_victim_lifted", "arceus_fighting_barrage",
             "arceus_fire_blast", "arceus_psychic_levitated",
-            "arceus_psychic_fall",
+            "arceus_psychic_fall", "arceus_bug_launched",
+            "arceus_bug_web_drop", "arceus_bug_hanging",
         ]:
             self._arceus_cancel_victim()
             return
@@ -2307,6 +2906,13 @@ class ArceusMechanics:
             "arceus_lightning", "arceus_fighting_beams",
             "arceus_special_attacks", "arceus_projectiles",
             "arceus_special_beams",
+            "arceus_bug_beams", "arceus_bug_webs",
+            "arceus_bug_targets", "arceus_bug_hang_timers_started",
+            "arceus_shadow_launch_queue", "arceus_shadow_targets",
+            "arceus_shadow_expected_hits", "arceus_shadow_hit_counts",
+            "arceus_shadow_clones", "arceus_shadow_absorb_tick",
+            "arceus_shadow_launch_tick", "arceus_shadow_post_launch_timer",
+            "arceus_shadow_attack_started", "arceus_shadow_sprite_cache",
             "arceus_psychic_lock_targets",
             "arceus_solar_charge_tick",
             "arceus_solar_queue", "arceus_solar_charge_target",

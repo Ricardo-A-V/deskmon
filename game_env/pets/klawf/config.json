@@ -8,7 +8,8 @@
         "ghost_type": false,
         "psychic_type": false,
         "fighting_type": false,
-        "rock_type": true
+        "rock_type": true,
+        "is_climbing": true
     },
     "images": {
         "idle_is_animated": true,

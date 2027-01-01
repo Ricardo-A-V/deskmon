@@ -46,6 +46,7 @@ def main() -> int:
     SPRITES_OUT.mkdir(parents=True, exist_ok=True)
 
     index = []
+    climbing_ids = []
     skipped = 0
     shiny_packed = 0
 
@@ -60,6 +61,8 @@ def main() -> int:
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         physics = cfg.get("physics", {})
         images = cfg.get("images", {})
+        flying = bool(physics.get("is_flying", False))
+        climbing = bool(physics.get("is_climbing", False)) and not flying
 
         normal_sheet, cell_w, cell_h = build_sheet(entry)
         if normal_sheet is None:
@@ -83,7 +86,7 @@ def main() -> int:
             "name": cfg.get("display_name", pet_id.replace("_", " ").title()),
             "size": int(physics.get("size", 64)),
             "speed": float(physics.get("movement_speed", 2)),
-            "flying": bool(physics.get("is_flying", False)),
+            "flying": flying,
             "offsetY": int(physics.get("offset_y", 0)),
             "frameActive": int(images.get("frame_rate_active", 120)),
             "frameIdle": int(images.get("frame_rate_idle", 200)),
@@ -91,10 +94,16 @@ def main() -> int:
             "cellW": cell_w,
             "cellH": cell_h,
         })
+        if climbing:
+            climbing_ids.append(pet_id)
 
     index.sort(key=lambda x: x["name"].lower())
     (ASSETS_DIR / "pets_index.json").write_text(
         json.dumps(index, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    (ASSETS_DIR / "climbing_pets.json").write_text(
+        json.dumps(sorted(climbing_ids), separators=(",", ":")),
         encoding="utf-8",
     )
 

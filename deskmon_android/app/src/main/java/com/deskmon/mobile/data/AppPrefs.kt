@@ -29,6 +29,14 @@ class AppPrefs(context: Context) {
         get() = prefs.getInt("ground_offset_dp", 0).coerceIn(-100, 120)
         set(value) = prefs.edit().putInt("ground_offset_dp", value.coerceIn(-100, 120)).apply()
 
+    var ceilingOffsetDp: Int
+        get() = prefs.getInt("ceiling_offset_dp", 0).coerceIn(-100, 120)
+        set(value) = prefs.edit().putInt("ceiling_offset_dp", value.coerceIn(-100, 120)).apply()
+
+    var wallOffsetDp: Int
+        get() = prefs.getInt("wall_offset_dp", 0).coerceIn(-100, 120)
+        set(value) = prefs.edit().putInt("wall_offset_dp", value.coerceIn(-100, 120)).apply()
+
     var isEnabled: Boolean
         get() = prefs.getBoolean("is_enabled", false)
         set(value) = prefs.edit().putBoolean("is_enabled", value).apply()

@@ -7,6 +7,20 @@
     android:orientation="vertical"
     android:padding="14dp">
 
+    <ScrollView
+        android:id="@+id/settingsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:descendantFocusability="afterDescendants"
+        android:fillViewport="false"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
     <!-- Retro Header Bar -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -209,17 +223,14 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="2dp"
-            android:layout_marginVertical="6dp"
-            android:background="@color/divider" />
-
-        <!-- Fly Height (0..100, step 5 => max 20) -->
         <LinearLayout
+            android:id="@+id/btnConfig"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
+            android:clickable="true"
+            android:focusable="true"
             android:orientation="horizontal">
 
             <TextView
@@ -227,112 +238,232 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="@font/pixel_font"
-                android:text="@string/fly_height_label"
+                android:text="@string/config_label"
                 android:textColor="@color/text_primary"
-                android:textSize="10sp" />
-
-            <TextView
-                android:id="@+id/tvFlyHeightValue"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/pixel_font"
-                android:text="50%"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/ivConfigArrow"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_arrow_down_pixel" />
         </LinearLayout>
 
-        <SeekBar
-            android:id="@+id/sliderFlyHeight"
-            android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:max="20"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:progress="10"
-            android:progressDrawable="@drawable/bg_pixel_seek_track"
-            android:splitTrack="false"
-            android:thumb="@drawable/bg_pixel_seek_thumb" />
-
-        <!-- Size (10..100, step 5 => max 18) -->
         <LinearLayout
+            android:id="@+id/configControls"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:visibility="gone">
 
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/pixel_font"
-                android:text="@string/size_label"
-                android:textColor="@color/text_primary"
-                android:textSize="10sp" />
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:layout_marginVertical="6dp"
+                android:background="@color/divider" />
 
-            <TextView
-                android:id="@+id/tvSizeValue"
-                android:layout_width="wrap_content"
+            <!-- Size (10..100, step 5 => max 18) -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/pixel_font"
-                android:text="50%"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="@string/size_label"
+                    android:textColor="@color/text_primary"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tvSizeValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="50%"
+                    android:textColor="@color/accent"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/sliderSize"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:max="18"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:progress="8"
+                android:progressDrawable="@drawable/bg_pixel_seek_track"
+                android:splitTrack="false"
+                android:thumb="@drawable/bg_pixel_seek_thumb" />
+
+            <!-- Ground Offset (-100..120, step 5 => max 44) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="@string/ground_offset_label"
+                    android:textColor="@color/text_primary"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tvGroundOffsetValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="0 dp"
+                    android:textColor="@color/accent"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/sliderGroundOffset"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:max="44"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:progress="20"
+                android:progressDrawable="@drawable/bg_pixel_seek_track"
+                android:splitTrack="false"
+                android:thumb="@drawable/bg_pixel_seek_thumb" />
+
+            <!-- Ceiling Offset (-100..120, step 5 => max 44) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="@string/ceiling_offset_label"
+                    android:textColor="@color/text_primary"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tvCeilingOffsetValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="0 dp"
+                    android:textColor="@color/accent"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/sliderCeilingOffset"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:max="44"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:progress="20"
+                android:progressDrawable="@drawable/bg_pixel_seek_track"
+                android:splitTrack="false"
+                android:thumb="@drawable/bg_pixel_seek_thumb" />
+
+            <!-- Wall Offset (-100..120, step 5 => max 44) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="@string/wall_offset_label"
+                    android:textColor="@color/text_primary"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tvWallOffsetValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="0 dp"
+                    android:textColor="@color/accent"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/sliderWallOffset"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:max="44"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:progress="20"
+                android:progressDrawable="@drawable/bg_pixel_seek_track"
+                android:splitTrack="false"
+                android:thumb="@drawable/bg_pixel_seek_thumb" />
+
+            <!-- Fly Height (0..100, step 5 => max 20) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="@string/fly_height_label"
+                    android:textColor="@color/text_primary"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tvFlyHeightValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/pixel_font"
+                    android:text="50%"
+                    android:textColor="@color/accent"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/sliderFlyHeight"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:max="20"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:progress="10"
+                android:progressDrawable="@drawable/bg_pixel_seek_track"
+                android:splitTrack="false"
+                android:thumb="@drawable/bg_pixel_seek_thumb" />
         </LinearLayout>
-
-        <SeekBar
-            android:id="@+id/sliderSize"
-            android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:max="18"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:progress="8"
-            android:progressDrawable="@drawable/bg_pixel_seek_track"
-            android:splitTrack="false"
-            android:thumb="@drawable/bg_pixel_seek_thumb" />
-
-        <!-- Ground Offset (-100..120, step 5 => max 44) -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/pixel_font"
-                android:text="@string/ground_offset_label"
-                android:textColor="@color/text_primary"
-                android:textSize="10sp" />
-
-            <TextView
-                android:id="@+id/tvGroundOffsetValue"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/pixel_font"
-                android:text="0 dp"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <SeekBar
-            android:id="@+id/sliderGroundOffset"
-            android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:max="44"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:progress="20"
-            android:progressDrawable="@drawable/bg_pixel_seek_track"
-            android:splitTrack="false"
-            android:thumb="@drawable/bg_pixel_seek_thumb" />
     </LinearLayout>
 
     <!-- Search + Favorites Filter Row -->
@@ -344,22 +475,40 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <EditText
-            android:id="@+id/etSearch"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="44dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_pixel_input"
-            android:fontFamily="@font/pixel_font"
-            android:hint="@string/search_hint"
-            android:imeOptions="actionSearch"
-            android:inputType="text"
-            android:maxLines="1"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="11sp" />
+            android:layout_weight="1">
+
+            <EditText
+                android:id="@+id/etSearch"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_pixel_input"
+                android:fontFamily="@font/pixel_font"
+                android:hint="@string/search_hint"
+                android:imeOptions="actionSearch|flagNoExtractUi"
+                android:inputType="text|textNoSuggestions"
+                android:maxLines="1"
+                android:paddingStart="12dp"
+                android:paddingEnd="38dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="11sp" />
+
+            <ImageView
+                android:id="@+id/ivClearSearch"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="4dp"
+                android:clickable="true"
+                android:contentDescription="@string/clear_search"
+                android:focusable="true"
+                android:padding="8dp"
+                android:src="@drawable/ic_clear_pixel"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <LinearLayout
             android:id="@+id/btnFilterFavorites"
@@ -394,6 +543,8 @@
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
 
     <!-- List & Empty State -->
     <FrameLayout

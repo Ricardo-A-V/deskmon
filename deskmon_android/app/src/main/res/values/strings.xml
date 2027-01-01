@@ -8,7 +8,7 @@
     <string name="info_title">About Deskmon</string>
     <string name="info_intro">A tiny Pokemon companion that roams over your screen while you use other apps.</string>
     <string name="info_how_title">HOW IT WORKS</string>
-    <string name="info_how_body">Allow overlay permission, then tap ON. Choose a Pokemon from the list; search or use FAVS to find one. SHINY changes its form, GRAB lets you drag and throw it, and the sliders adjust its height and size.</string>
+    <string name="info_how_body">Allow overlay permission, then tap ON. Choose a Pokemon from the list; search or use FAVS to find one. SHINY changes its form, GRAB lets you drag and throw it, and the sliders adjust its size, ground and wall offsets, and fly height. Ground Offset also sets the ceiling offset for climbers.</string>
     <string name="info_pc_version">Check out the PC version!</string>
     <string name="close">X</string>
     <string name="power_on">ON</string>
@@ -20,10 +20,15 @@
     <string name="fly_height_label">Fly Height</string>
     <string name="size_label">Size</string>
     <string name="ground_offset_label">Ground Offset</string>
+    <string name="wall_offset_label">Wall Offset</string>
     <string name="search_hint">Search Pokemon…</string>
     <string name="filter_favorites">FAVS</string>
     <string name="meta_flying">FLYING</string>
     <string name="meta_ground">GROUND</string>
+    <string name="meta_climbing">CLIMBER</string>
+    <string name="ceiling_offset_label">Ceiling Offset</string>
+    <string name="config_label">Config</string>
+    <string name="clear_search">Clear search</string>
     <string name="empty_favorites">No favorites yet.\nTap a heart to save one.</string>
     <string name="empty_search">No Pokemon found.</string>
     <string name="notif_channel_name">Deskmon Active</string>

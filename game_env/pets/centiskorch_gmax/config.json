@@ -5,7 +5,7 @@
         "movement_speed": 2,
         "is_flying": false,
         "offset_y": 5,
-        "is_climbing": true,
+        "is_climbing": false,
         "ghost_type": false,
         "psychic_type": false,
         "fighting_type": false,

@@ -6,6 +6,7 @@ data class PetEntry(
     val size: Int,
     val speed: Float,
     val flying: Boolean,
+    val climbing: Boolean,
     val offsetY: Int,
     val frameActiveMs: Long,
     val frameIdleMs: Long,

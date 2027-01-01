@@ -9,7 +9,8 @@
         "psychic_type": false,
         "fighting_type": false,
         "dark_type": true,
-        "poison_type": true
+        "poison_type": true,
+        "is_climbing": true
     },
     "images": {
         "idle_is_animated": true,

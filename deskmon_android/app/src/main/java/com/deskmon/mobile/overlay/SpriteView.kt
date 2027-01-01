@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.view.View
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Draws a single cell from a 4x3 pixel-art spritesheet using nearest-neighbor scaling.
@@ -19,6 +20,7 @@ class SpriteView(context: Context) : View(context) {
     private var cellH: Int = 64
     private var row: Int = 0
     private var col: Int = 0
+    private var surfaceAngle: Int = 0
 
     private val srcRect = Rect()
     private val dstRect = Rect()
@@ -65,6 +67,14 @@ class SpriteView(context: Context) : View(context) {
         }
     }
 
+    fun setSurfaceAngle(angle: Int) {
+        val normalized = ((angle % 360) + 360) % 360
+        if (normalized != surfaceAngle) {
+            surfaceAngle = normalized
+            invalidate()
+        }
+    }
+
     fun setShinyTransitionProgress(progress: Float?) {
         shinyTransitionProgress = progress?.coerceIn(0f, 1f)
         invalidate()
@@ -85,8 +95,26 @@ class SpriteView(context: Context) : View(context) {
         val sx = (col * cellW).coerceAtMost(bmp.width - 1)
         val sy = (row * cellH).coerceAtMost(bmp.height - 1)
         srcRect.set(sx, sy, (sx + cellW).coerceAtMost(bmp.width), (sy + cellH).coerceAtMost(bmp.height))
-        dstRect.set(0, 0, width, height)
+        if (surfaceAngle % 180 == 0) {
+            dstRect.set(0, 0, width, height)
+        } else {
+            val fitScale = min(
+                height.toFloat() / cellW,
+                width.toFloat() / cellH,
+            )
+            val drawW = (cellW * fitScale).roundToInt().coerceAtLeast(1)
+            val drawH = (cellH * fitScale).roundToInt().coerceAtLeast(1)
+            dstRect.set(
+                (width - drawW) / 2,
+                (height - drawH) / 2,
+                (width + drawW) / 2,
+                (height + drawH) / 2,
+            )
+        }
+        canvas.save()
+        canvas.rotate(surfaceAngle.toFloat(), width / 2f, height / 2f)
         canvas.drawBitmap(bmp, srcRect, dstRect, paint)
+        canvas.restore()
 
         shinyTransitionProgress?.let { progress ->
             drawShinyFlash(canvas, progress)

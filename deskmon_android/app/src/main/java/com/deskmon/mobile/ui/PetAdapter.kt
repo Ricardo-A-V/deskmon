@@ -75,9 +75,14 @@ class PetAdapter(
         fun bind(pet: PetEntry) {
             val ctx = itemView.context
             tvName.text = pet.displayName
-            tvMeta.text = ctx.getString(if (pet.flying) R.string.meta_flying else R.string.meta_ground)
+            val metaRes = when {
+                pet.flying -> R.string.meta_flying
+                pet.climbing -> R.string.meta_climbing
+                else -> R.string.meta_ground
+            }
+            tvMeta.text = ctx.getString(metaRes)
             tvMeta.setTextColor(
-                ContextCompat.getColor(ctx, if (pet.flying) R.color.accent else R.color.text_secondary)
+                ContextCompat.getColor(ctx, R.color.text_secondary)
             )
             ivShiny.visibility = if (pet.hasShiny && shinyMode) View.VISIBLE else View.GONE
 

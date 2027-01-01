@@ -49,10 +49,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSizeValue: TextView
     private lateinit var sliderGroundOffset: SeekBar
     private lateinit var tvGroundOffsetValue: TextView
+    private lateinit var sliderCeilingOffset: SeekBar
+    private lateinit var tvCeilingOffsetValue: TextView
+    private lateinit var sliderWallOffset: SeekBar
+    private lateinit var tvWallOffsetValue: TextView
+    private lateinit var btnConfig: LinearLayout
+    private lateinit var configControls: LinearLayout
+    private lateinit var ivConfigArrow: ImageView
     private lateinit var tvSelectedStatus: TextView
     private lateinit var cardPermission: LinearLayout
     private lateinit var btnGrantPermission: TextView
     private lateinit var etSearch: EditText
+    private lateinit var ivClearSearch: ImageView
     private lateinit var btnFilterFavorites: LinearLayout
     private lateinit var ivFilterHeart: ImageView
     private lateinit var tvFilterFavorites: TextView
@@ -61,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     private var favoritesOnly = false
     private var currentQuery = ""
     private var isExiting = false
+    private var configExpanded = false
 
     private val stoppedReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -89,10 +98,18 @@ class MainActivity : AppCompatActivity() {
         tvSizeValue = findViewById(R.id.tvSizeValue)
         sliderGroundOffset = findViewById(R.id.sliderGroundOffset)
         tvGroundOffsetValue = findViewById(R.id.tvGroundOffsetValue)
+        sliderCeilingOffset = findViewById(R.id.sliderCeilingOffset)
+        tvCeilingOffsetValue = findViewById(R.id.tvCeilingOffsetValue)
+        sliderWallOffset = findViewById(R.id.sliderWallOffset)
+        tvWallOffsetValue = findViewById(R.id.tvWallOffsetValue)
+        btnConfig = findViewById(R.id.btnConfig)
+        configControls = findViewById(R.id.configControls)
+        ivConfigArrow = findViewById(R.id.ivConfigArrow)
         tvSelectedStatus = findViewById(R.id.tvSelectedStatus)
         cardPermission = findViewById(R.id.cardPermission)
         btnGrantPermission = findViewById(R.id.btnGrantPermission)
         etSearch = findViewById(R.id.etSearch)
+        ivClearSearch = findViewById(R.id.ivClearSearch)
         btnFilterFavorites = findViewById(R.id.btnFilterFavorites)
         ivFilterHeart = findViewById(R.id.ivFilterHeart)
         tvFilterFavorites = findViewById(R.id.tvFilterFavorites)
@@ -147,6 +164,12 @@ class MainActivity : AppCompatActivity() {
             notifyConfigChanged(recomputeGeometry = false)
         }
 
+        btnConfig.setOnClickListener {
+            configExpanded = !configExpanded
+            configControls.visibility = if (configExpanded) View.VISIBLE else View.GONE
+            ivConfigArrow.rotation = if (configExpanded) 180f else 0f
+        }
+
         // Fly Height: 0..100, step 5 (progress 0..20)
         sliderFlyHeight.progress = prefs.flyHeightPercent / 5
         tvFlyHeightValue.text = "${prefs.flyHeightPercent}%"
@@ -195,6 +218,38 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
+        // Ceiling Offset: -100..120 dp, step 5 (progress 0..44)
+        sliderCeilingOffset.progress = ((prefs.ceilingOffsetDp + 100) / 5).coerceIn(0, 44)
+        tvCeilingOffsetValue.text = "${prefs.ceilingOffsetDp} dp"
+        sliderCeilingOffset.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val dp = (-100 + progress * 5).coerceIn(-100, 120)
+                tvCeilingOffsetValue.text = "$dp dp"
+                if (fromUser) {
+                    prefs.ceilingOffsetDp = dp
+                    notifyConfigChanged()
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        // Wall Offset: -100..120 dp, step 5 (progress 0..44)
+        sliderWallOffset.progress = ((prefs.wallOffsetDp + 100) / 5).coerceIn(0, 44)
+        tvWallOffsetValue.text = "${prefs.wallOffsetDp} dp"
+        sliderWallOffset.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val dp = (-100 + progress * 5).coerceIn(-100, 120)
+                tvWallOffsetValue.text = "$dp dp"
+                if (fromUser) {
+                    prefs.wallOffsetDp = dp
+                    notifyConfigChanged()
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
         btnGrantPermission.setOnClickListener {
             requestOverlayPermission()
         }
@@ -215,12 +270,17 @@ class MainActivity : AppCompatActivity() {
 
         etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
                 currentQuery = s?.toString().orEmpty()
+                ivClearSearch.visibility = if (currentQuery.isEmpty()) View.GONE else View.VISIBLE
                 applyFilter()
             }
-            override fun afterTextChanged(s: Editable?) {}
         })
+        ivClearSearch.setOnClickListener {
+            etSearch.text?.clear()
+            etSearch.requestFocus()
+        }
 
         updateFavoritesChip()
         updatePermissionBanner()

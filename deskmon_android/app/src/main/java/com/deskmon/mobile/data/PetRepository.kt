@@ -13,16 +13,25 @@ object PetRepository {
         cached?.let { return it }
         val raw = context.assets.open("pets_index.json").bufferedReader().use { it.readText() }
         val arr = JSONArray(raw)
+        val climbingRaw = context.assets.open("climbing_pets.json")
+            .bufferedReader().use { it.readText() }
+        val climbingIds = JSONArray(climbingRaw).let { climbingArray ->
+            (0 until climbingArray.length())
+                .mapTo(mutableSetOf()) { climbingArray.getString(it) }
+        }
         val list = ArrayList<PetEntry>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
+            val flying = o.getBoolean("flying")
+            val id = o.getString("id")
             list.add(
                 PetEntry(
-                    id = o.getString("id"),
+                    id = id,
                     name = o.getString("name"),
                     size = o.getInt("size"),
                     speed = o.getDouble("speed").toFloat(),
-                    flying = o.getBoolean("flying"),
+                    flying = flying,
+                    climbing = !flying && id in climbingIds,
                     offsetY = o.getInt("offsetY"),
                     frameActiveMs = o.getLong("frameActive").coerceAtLeast(60L),
                     frameIdleMs = o.getLong("frameIdle").coerceAtLeast(80L),

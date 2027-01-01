@@ -39,10 +39,27 @@ class PetOverlayService : Service() {
         ENTERING,
         IDLE,
         WALKING,
+        CLIMBING,
+        CLIMBING_SWITCH_EXIT,
         DRAGGING,
         THROWN,
         EXITING_STOP,
         EXITING_SWITCH,
+    }
+
+    private enum class ClimbingSurface {
+        FLOOR,
+        LEFT_WALL,
+        RIGHT_WALL,
+        CEILING,
+    }
+
+    private enum class ClimbSwitchExitPhase {
+        NONE,
+        TO_FLOOR,
+        TO_CEILING,
+        ACROSS_FLOOR,
+        ACROSS_CEILING,
     }
 
     private lateinit var windowManager: WindowManager
@@ -63,6 +80,7 @@ class PetOverlayService : Service() {
     private var currentShiny = false
     private var pendingPetId: String? = null
     private var pendingShiny = false
+    private var stopRequested = false
     private var shinyTransitionBitmap: Bitmap? = null
     private var shinyTransitionTarget = false
     private var shinyTransitionActive = false
@@ -76,6 +94,12 @@ class PetOverlayService : Service() {
     private var velX = 0f
     private var velY = 0f
     private var exitDir = 1 // 1 right, -1 left
+    private var climbingSurface = ClimbingSurface.FLOOR
+    private var climbTarget = 0f
+    private var climbSwitchExitPhase = ClimbSwitchExitPhase.NONE
+    private var climbSwitchExitTargetX = 0f
+    private var climbSwitchExitDirection = 0
+    private var surfaceAngle = 0
     private var idleUntilMs = 0L
     private var lastTickMs = 0L
     private var animAccumMs = 0L
@@ -193,8 +217,8 @@ class PetOverlayService : Service() {
                 } else {
                     cancelShinyTransition()
                     pendingPetId = null
-                    exitDir = nearestExitDirection()
-                    state = State.EXITING_STOP
+                    stopRequested = true
+                    climbSwitchExitPhase = ClimbSwitchExitPhase.NONE
                     startLoop()
                 }
             }
@@ -207,14 +231,20 @@ class PetOverlayService : Service() {
         val cur = currentPet ?: return
         val desiredPet = PetRepository.findById(this, petId) ?: return
         val desiredShiny = shiny && desiredPet.hasShiny
+        stopRequested = false
 
         if (cur.id == desiredPet.id) {
+            pendingPetId = null
+            climbSwitchExitPhase = ClimbSwitchExitPhase.NONE
+            if (state == State.CLIMBING_SWITCH_EXIT) {
+                state = State.IDLE
+                idleUntilMs = SystemClock.uptimeMillis() + Random.nextLong(700L, 1600L)
+            }
             if (shinyTransitionActive) {
                 if (desiredShiny == shinyTransitionTarget) return
                 cancelShinyTransition()
             }
             if (state == State.EXITING_SWITCH || state == State.EXITING_STOP) {
-                pendingPetId = null
                 targetX = randomInsideX()
                 state = State.ENTERING
                 startLoop()
@@ -225,9 +255,19 @@ class PetOverlayService : Service() {
 
         pendingPetId = desiredPet.id
         pendingShiny = shiny
+        if (state == State.DRAGGING || state == State.THROWN) {
+            startLoop()
+            return
+        }
+        if (cur.climbing && !cur.flying && climbingSurface != ClimbingSurface.FLOOR) {
+            beginClimbingSwitchExit(cur)
+            startLoop()
+            return
+        }
         if (state != State.EXITING_SWITCH && state != State.EXITING_STOP) {
             exitDir = nearestExitDirection()
         }
+        climbSwitchExitPhase = ClimbSwitchExitPhase.NONE
         state = State.EXITING_SWITCH
         startLoop()
     }
@@ -298,6 +338,7 @@ class PetOverlayService : Service() {
             spriteView = sv
         }
         view.setSprite(sheet, pet.cellW, pet.cellH)
+        view.setSurfaceAngle(0)
 
         val enterFromLeft = when (fromSide) {
             -1 -> true
@@ -310,6 +351,12 @@ class PetOverlayService : Service() {
         velX = 0f
         velY = 0f
         bobPhase = 0f
+        climbingSurface = ClimbingSurface.FLOOR
+        climbTarget = 0f
+        climbSwitchExitPhase = ClimbSwitchExitPhase.NONE
+        climbSwitchExitDirection = 0
+        stopRequested = false
+        surfaceAngle = 0
         animFrame = 0
         animAccumMs = 0L
         state = State.ENTERING
@@ -357,6 +404,10 @@ class PetOverlayService : Service() {
                 rawEvent.recycle()
 
                 state = State.DRAGGING
+                climbingSurface = ClimbingSurface.FLOOR
+                climbSwitchExitPhase = ClimbSwitchExitPhase.NONE
+                surfaceAngle = 0
+                spriteView?.setSurfaceAngle(0)
                 velX = 0f
                 velY = 0f
                 dragStartRawX = event.rawX
@@ -428,6 +479,47 @@ class PetOverlayService : Service() {
         val exitSpeedPx = speedPx * 1.45f
         val floorY = computeFloorY(pet)
 
+        if (
+            stopRequested
+            && state != State.EXITING_STOP
+            && state != State.EXITING_SWITCH
+        ) {
+            if (
+                pet.climbing
+                && !pet.flying
+                && climbingSurface != ClimbingSurface.FLOOR
+                && state != State.DRAGGING
+                && state != State.THROWN
+                && state != State.CLIMBING_SWITCH_EXIT
+            ) {
+                beginClimbingSwitchExit(pet)
+            } else if (state != State.CLIMBING_SWITCH_EXIT && canBeginSwitchExit(pet, floorY)) {
+                exitDir = nearestExitDirection()
+                state = State.EXITING_STOP
+            }
+        }
+
+        if (
+            pendingPetId != null
+            && !stopRequested
+            && state != State.EXITING_SWITCH
+            && state != State.EXITING_STOP
+        ) {
+            if (
+                pet.climbing
+                && !pet.flying
+                && climbingSurface != ClimbingSurface.FLOOR
+                && state != State.DRAGGING
+                && state != State.THROWN
+                && state != State.CLIMBING_SWITCH_EXIT
+            ) {
+                beginClimbingSwitchExit(pet)
+            } else if (canBeginSwitchExit(pet, floorY)) {
+                exitDir = nearestExitDirection()
+                state = State.EXITING_SWITCH
+            }
+        }
+
         var animRow = 0 // 0=idle, 1=walk_l, 2=walk_r
         var isMoving = false
 
@@ -447,24 +539,63 @@ class PetOverlayService : Service() {
             }
 
             State.IDLE -> {
-                if (nowMs >= idleUntilMs) {
-                    targetX = randomInsideX()
-                    state = State.WALKING
+                if (pendingPetId == null && nowMs >= idleUntilMs) {
+                    if (pet.climbing && !pet.flying && climbingSurface != ClimbingSurface.FLOOR) {
+                        startRandomClimbWalk(floorY)
+                    } else {
+                        targetX = randomInsideX()
+                        state = State.WALKING
+                    }
                 }
             }
 
             State.WALKING -> {
                 val dx = targetX - posX
                 if (abs(dx) <= speedPx * dtSec + 2f) {
-                    posX = targetX
-                    idleUntilMs = nowMs + Random.nextLong(1800L, 4200L)
-                    state = State.IDLE
+                    val maxX = (screenW - viewW).coerceAtLeast(0).toFloat()
+                    val atLeftWall = targetX <= 1f && maxX > 1f
+                    val atRightWall = targetX >= maxX - 1f && maxX > 1f
+                    if (pet.climbing && !pet.flying && (atLeftWall || atRightWall)) {
+                        if (atLeftWall) {
+                            climbingSurface = ClimbingSurface.LEFT_WALL
+                            posX = computeLeftWallX()
+                            surfaceAngle = 90
+                        } else {
+                            climbingSurface = ClimbingSurface.RIGHT_WALL
+                            posX = computeRightWallX()
+                            surfaceAngle = 270
+                        }
+                        climbTarget = nextVerticalClimbTarget(
+                            posY,
+                            floorY,
+                            computeClimbCeilingY(pet),
+                        )
+                        animRow = climbingFrameRow(climbingSurface, -1f)
+                        state = State.CLIMBING
+                        isMoving = true
+                    } else {
+                        posX = targetX
+                        idleUntilMs = nowMs + Random.nextLong(1800L, 4200L)
+                        state = State.IDLE
+                    }
                 } else {
                     val dir = if (dx > 0) 1f else -1f
                     posX += dir * speedPx * dtSec
                     animRow = if (dir > 0) 2 else 1
                     isMoving = true
                 }
+            }
+
+            State.CLIMBING -> {
+                val result = advanceClimbingMovement(pet, speedPx * dtSec, nowMs, floorY)
+                animRow = result.first
+                isMoving = result.second
+            }
+
+            State.CLIMBING_SWITCH_EXIT -> {
+                val result = advanceClimbingSwitchExit(pet, speedPx * dtSec)
+                animRow = result.first
+                isMoving = result.second
             }
 
             State.DRAGGING -> {
@@ -504,37 +635,52 @@ class PetOverlayService : Service() {
                         state = State.IDLE
                     }
                 } else {
-                    // Gravity + wall/floor bounce for ground Pokemon
                     val gravity = 2100f * resources.displayMetrics.density * 0.55f
                     val minBounceVy = 220f * resources.displayMetrics.density * 0.55f
                     velY += gravity * dtSec
                     posX += velX * dtSec
                     posY += velY * dtSec
 
-                    if (posX < 0f) {
-                        posX = 0f
-                        velX = -velX * 0.6f
-                    } else if (posX > maxX) {
-                        posX = maxX
-                        velX = -velX * 0.6f
+                    val hitSurface = if (pet.climbing && !pet.flying) {
+                        when {
+                            posY <= computeClimbCeilingY(pet) && velY < 0f -> ClimbingSurface.CEILING
+                            posX <= 0f && velX < 0f -> ClimbingSurface.LEFT_WALL
+                            posX >= maxX && velX > 0f -> ClimbingSurface.RIGHT_WALL
+                            posY >= floorY && velY > 0f -> ClimbingSurface.FLOOR
+                            else -> null
+                        }
+                    } else {
+                        null
                     }
-                    if (posY < 0f) {
-                        posY = 0f
-                        velY = -velY * 0.45f
-                    }
-                    if (posY >= floorY) {
-                        posY = floorY
-                        if (abs(velY) > minBounceVy) {
+
+                    if (hitSurface != null) {
+                        attachClimberToSurface(pet, hitSurface, nowMs)
+                    } else {
+                        if (posX < 0f) {
+                            posX = 0f
+                            velX = -velX * 0.6f
+                        } else if (posX > maxX) {
+                            posX = maxX
+                            velX = -velX * 0.6f
+                        }
+                        if (posY < 0f) {
+                            posY = 0f
                             velY = -velY * 0.45f
-                            velX *= 0.72f
-                        } else {
-                            velY = 0f
-                            val floorFriction = (1f - 6.5f * dtSec).coerceAtLeast(0f)
-                            velX *= floorFriction
-                            if (abs(velX) < 35f) {
-                                velX = 0f
-                                idleUntilMs = nowMs + Random.nextLong(1200L, 2600L)
-                                state = State.IDLE
+                        }
+                        if (posY >= floorY) {
+                            posY = floorY
+                            if (abs(velY) > minBounceVy) {
+                                velY = -velY * 0.45f
+                                velX *= 0.72f
+                            } else {
+                                velY = 0f
+                                val floorFriction = (1f - 6.5f * dtSec).coerceAtLeast(0f)
+                                velX *= floorFriction
+                                if (abs(velX) < 35f) {
+                                    velX = 0f
+                                    idleUntilMs = nowMs + Random.nextLong(1200L, 2600L)
+                                    state = State.IDLE
+                                }
                             }
                         }
                     }
@@ -543,7 +689,11 @@ class PetOverlayService : Service() {
 
             State.EXITING_STOP, State.EXITING_SWITCH -> {
                 posX += exitDir * exitSpeedPx * dtSec
-                animRow = if (exitDir > 0) 2 else 1
+                animRow = if (pet.climbing && climbingSurface == ClimbingSurface.CEILING) {
+                    climbingFrameRow(climbingSurface, exitDir.toFloat())
+                } else {
+                    if (exitDir > 0) 2 else 1
+                }
                 isMoving = true
 
                 val offLeft = posX + viewW <= -16f
@@ -582,7 +732,13 @@ class PetOverlayService : Service() {
             } else {
                 posY += if (dy > 0f) maxStep else -maxStep
             }
-        } else if (!pet.flying && state != State.DRAGGING && state != State.THROWN) {
+        } else if (
+            !pet.flying
+            && state != State.DRAGGING
+            && state != State.THROWN
+            && state != State.CLIMBING
+            && !(pet.climbing && climbingSurface != ClimbingSurface.FLOOR)
+        ) {
             posY = floorY
         }
 
@@ -595,8 +751,306 @@ class PetOverlayService : Service() {
         }
 
         spriteView?.setFrame(animRow, animFrame)
+        spriteView?.setSurfaceAngle(surfaceAngle)
         applyLayout()
     }
+
+    private fun startRandomClimbWalk(floorY: Float) {
+        val ceilingY = currentPet?.let(::computeClimbCeilingY) ?: return
+        when (climbingSurface) {
+            ClimbingSurface.LEFT_WALL, ClimbingSurface.RIGHT_WALL -> {
+                climbTarget = nextVerticalClimbTarget(posY, floorY, ceilingY)
+            }
+            ClimbingSurface.CEILING -> {
+                climbTarget = nextHorizontalClimbTarget(posX)
+            }
+            ClimbingSurface.FLOOR -> return
+        }
+        state = State.CLIMBING
+    }
+
+    private fun nextVerticalClimbTarget(currentY: Float, floorY: Float, ceilingY: Float): Float {
+        val minDistance = ((floorY - ceilingY) * 0.12f).coerceAtLeast(1f)
+        repeat(4) {
+            val choice = Random.nextFloat()
+            val target = when {
+                choice < 0.22f -> ceilingY
+                choice < 0.44f -> floorY
+                else -> Random.nextFloat() * (floorY - ceilingY).coerceAtLeast(0f) + ceilingY
+            }
+            if (abs(target - currentY) >= minDistance) return target
+        }
+        return if (currentY <= (floorY + ceilingY) / 2f) floorY else ceilingY
+    }
+
+    private fun nextHorizontalClimbTarget(currentX: Float): Float {
+        val left = computeLeftWallX()
+        val right = computeRightWallX()
+        val minDistance = ((right - left) * 0.12f).coerceAtLeast(1f)
+        repeat(4) {
+            val choice = Random.nextFloat()
+            val target = when {
+                choice < 0.22f -> left
+                choice < 0.44f -> right
+                else -> Random.nextFloat() * (right - left).coerceAtLeast(0f) + left
+            }
+            if (abs(target - currentX) >= minDistance) return target
+        }
+        return if (currentX <= (left + right) / 2f) right else left
+    }
+
+    private fun nextFloorTargetFromWall(wall: ClimbingSurface): Float {
+        val maxX = (screenW - viewW).coerceAtLeast(0).toFloat()
+        val minTravel = (viewW * 0.25f).coerceAtLeast(12f)
+        val rangeStart = if (wall == ClimbingSurface.LEFT_WALL) {
+            (posX + minTravel).coerceIn(0f, maxX)
+        } else {
+            0f
+        }
+        val rangeEnd = if (wall == ClimbingSurface.RIGHT_WALL) {
+            (posX - minTravel).coerceIn(0f, maxX)
+        } else {
+            maxX
+        }
+        if (rangeEnd <= rangeStart) return if (wall == ClimbingSurface.LEFT_WALL) maxX else 0f
+        return rangeStart + Random.nextFloat() * (rangeEnd - rangeStart)
+    }
+
+    private fun advanceClimbingMovement(
+        pet: PetEntry,
+        step: Float,
+        nowMs: Long,
+        floorY: Float,
+    ): Pair<Int, Boolean> {
+        val ceilingY = computeClimbCeilingY(pet)
+        when (climbingSurface) {
+            ClimbingSurface.LEFT_WALL, ClimbingSurface.RIGHT_WALL -> {
+                val oldSurface = climbingSurface
+                posX = if (climbingSurface == ClimbingSurface.LEFT_WALL) {
+                    computeLeftWallX()
+                } else {
+                    computeRightWallX()
+                }
+                val targetY = climbTarget.coerceIn(ceilingY, floorY)
+                val direction = if (targetY >= posY) 1f else -1f
+                if (abs(targetY - posY) <= step + 2f) {
+                    posY = targetY
+                    if (targetY <= ceilingY + 2f) {
+                        posY = ceilingY
+                        climbingSurface = ClimbingSurface.CEILING
+                        surfaceAngle = 180
+                        climbTarget = nextHorizontalClimbTarget(posX)
+                        state = State.CLIMBING
+                    } else if (targetY >= floorY - 2f) {
+                        posY = floorY
+                        climbingSurface = ClimbingSurface.FLOOR
+                        surfaceAngle = 0
+                        targetX = nextFloorTargetFromWall(oldSurface)
+                        state = State.WALKING
+                    } else {
+                        climbTarget = nextVerticalClimbTarget(posY, floorY, ceilingY)
+                        state = State.IDLE
+                        idleUntilMs = nowMs + Random.nextLong(1800L, 4200L)
+                        return 0 to false
+                    }
+                    return if (climbingSurface == ClimbingSurface.FLOOR) {
+                        (if (targetX > posX) 2 else 1) to true
+                    } else {
+                        climbingFrameRow(oldSurface, direction) to true
+                    }
+                }
+                posY += direction * step
+                return climbingFrameRow(climbingSurface, direction) to true
+            }
+
+            ClimbingSurface.CEILING -> {
+                val oldSurface = climbingSurface
+                posY = ceilingY
+                val left = computeLeftWallX()
+                val right = computeRightWallX()
+                val target = climbTarget.coerceIn(left, right)
+                val direction = if (target >= posX) 1f else -1f
+                if (abs(target - posX) <= step + 2f) {
+                    posX = target
+                    if (target <= left + 2f) {
+                        posX = left
+                        climbingSurface = ClimbingSurface.LEFT_WALL
+                        surfaceAngle = 90
+                        climbTarget = nextVerticalClimbTarget(posY, floorY, ceilingY)
+                    } else if (target >= right - 2f) {
+                        posX = right
+                        climbingSurface = ClimbingSurface.RIGHT_WALL
+                        surfaceAngle = 270
+                        climbTarget = nextVerticalClimbTarget(posY, floorY, ceilingY)
+                    } else {
+                        climbTarget = nextHorizontalClimbTarget(posX)
+                        state = State.IDLE
+                        idleUntilMs = nowMs + Random.nextLong(1800L, 4200L)
+                        return 0 to false
+                    }
+                    state = State.CLIMBING
+                    return climbingFrameRow(oldSurface, direction) to true
+                }
+                posX += direction * step
+                return climbingFrameRow(climbingSurface, direction) to true
+            }
+
+            ClimbingSurface.FLOOR -> {
+                state = State.IDLE
+                idleUntilMs = nowMs + Random.nextLong(900L, 2400L)
+                return 0 to false
+            }
+        }
+    }
+
+    private fun beginClimbingSwitchExit(pet: PetEntry) {
+        val floorY = computeFloorY(pet)
+        val ceilingY = computeClimbCeilingY(pet)
+        when (climbingSurface) {
+            ClimbingSurface.LEFT_WALL -> {
+                climbSwitchExitDirection = 1
+                climbSwitchExitPhase = if (abs(floorY - posY) <= abs(posY - ceilingY)) {
+                    ClimbSwitchExitPhase.TO_FLOOR
+                } else {
+                    ClimbSwitchExitPhase.TO_CEILING
+                }
+            }
+            ClimbingSurface.RIGHT_WALL -> {
+                climbSwitchExitDirection = -1
+                climbSwitchExitPhase = if (abs(floorY - posY) <= abs(posY - ceilingY)) {
+                    ClimbSwitchExitPhase.TO_FLOOR
+                } else {
+                    ClimbSwitchExitPhase.TO_CEILING
+                }
+            }
+            ClimbingSurface.CEILING -> {
+                climbSwitchExitDirection = nearestExitDirection()
+                climbSwitchExitTargetX = if (climbSwitchExitDirection > 0) {
+                    computeRightWallX()
+                } else {
+                    computeLeftWallX()
+                }
+                climbSwitchExitPhase = ClimbSwitchExitPhase.ACROSS_CEILING
+            }
+            ClimbingSurface.FLOOR -> return
+        }
+        state = State.CLIMBING_SWITCH_EXIT
+    }
+
+    private fun advanceClimbingSwitchExit(pet: PetEntry, step: Float): Pair<Int, Boolean> {
+        val floorY = computeFloorY(pet)
+        val ceilingY = computeClimbCeilingY(pet)
+        when (climbSwitchExitPhase) {
+            ClimbSwitchExitPhase.TO_FLOOR, ClimbSwitchExitPhase.TO_CEILING -> {
+                val goingToFloor = climbSwitchExitPhase == ClimbSwitchExitPhase.TO_FLOOR
+                val targetY = if (goingToFloor) floorY else ceilingY
+                posX = if (climbingSurface == ClimbingSurface.LEFT_WALL) {
+                    computeLeftWallX()
+                } else {
+                    computeRightWallX()
+                }
+                val direction = if (targetY >= posY) 1f else -1f
+                if (abs(targetY - posY) <= step + 2f) {
+                    posY = targetY
+                    if (goingToFloor) {
+                        climbingSurface = ClimbingSurface.FLOOR
+                        surfaceAngle = 0
+                        climbSwitchExitPhase = ClimbSwitchExitPhase.ACROSS_FLOOR
+                    } else {
+                        climbingSurface = ClimbingSurface.CEILING
+                        surfaceAngle = 180
+                        climbSwitchExitPhase = ClimbSwitchExitPhase.ACROSS_CEILING
+                    }
+                    climbSwitchExitTargetX = if (climbSwitchExitDirection > 0) {
+                        computeRightWallX()
+                    } else {
+                        computeLeftWallX()
+                    }
+                    val acrossDirection = if (climbSwitchExitTargetX >= posX) 1f else -1f
+                    return climbingFrameRow(climbingSurface, acrossDirection) to true
+                }
+                posY += direction * step
+                return climbingFrameRow(climbingSurface, direction) to true
+            }
+
+            ClimbSwitchExitPhase.ACROSS_FLOOR, ClimbSwitchExitPhase.ACROSS_CEILING -> {
+                val acrossCeiling = climbSwitchExitPhase == ClimbSwitchExitPhase.ACROSS_CEILING
+                if (acrossCeiling) posY = ceilingY else posY = floorY
+                val dx = climbSwitchExitTargetX - posX
+                if (abs(dx) <= step + 2f) {
+                    posX = climbSwitchExitTargetX
+                    if (acrossCeiling) {
+                        climbingSurface = ClimbingSurface.CEILING
+                        surfaceAngle = 180
+                    } else {
+                        climbingSurface = ClimbingSurface.FLOOR
+                        surfaceAngle = 0
+                    }
+                    exitDir = climbSwitchExitDirection
+                    climbSwitchExitPhase = ClimbSwitchExitPhase.NONE
+                    state = if (stopRequested) State.EXITING_STOP else State.EXITING_SWITCH
+                    val exitRow = if (acrossCeiling) {
+                        climbingFrameRow(ClimbingSurface.CEILING, exitDir.toFloat())
+                    } else {
+                        if (exitDir > 0) 2 else 1
+                    }
+                    return exitRow to true
+                }
+                val direction = if (dx > 0f) 1f else -1f
+                posX += direction * step
+                val animationSurface = if (acrossCeiling) {
+                    ClimbingSurface.CEILING
+                } else {
+                    ClimbingSurface.FLOOR
+                }
+                return climbingFrameRow(animationSurface, direction) to true
+            }
+
+            ClimbSwitchExitPhase.NONE -> {
+                state = State.IDLE
+                idleUntilMs = SystemClock.uptimeMillis()
+                return 0 to false
+            }
+        }
+    }
+
+    private fun attachClimberToSurface(pet: PetEntry, surface: ClimbingSurface, nowMs: Long) {
+        climbingSurface = surface
+        when (surface) {
+            ClimbingSurface.LEFT_WALL -> {
+                posX = computeLeftWallX()
+                posY = posY.coerceIn(computeClimbCeilingY(pet), computeFloorY(pet))
+                surfaceAngle = 90
+            }
+            ClimbingSurface.RIGHT_WALL -> {
+                posX = computeRightWallX()
+                posY = posY.coerceIn(computeClimbCeilingY(pet), computeFloorY(pet))
+                surfaceAngle = 270
+            }
+            ClimbingSurface.CEILING -> {
+                posX = posX.coerceIn(computeLeftWallX(), computeRightWallX())
+                posY = computeClimbCeilingY(pet)
+                surfaceAngle = 180
+            }
+            ClimbingSurface.FLOOR -> {
+                posY = computeFloorY(pet)
+                surfaceAngle = 0
+            }
+        }
+        velX = 0f
+        velY = 0f
+        climbSwitchExitPhase = ClimbSwitchExitPhase.NONE
+        idleUntilMs = nowMs + Random.nextLong(700L, 1600L)
+        state = State.IDLE
+    }
+
+    private fun climbingFrameRow(surface: ClimbingSurface, direction: Float): Int =
+        when (surface) {
+            ClimbingSurface.LEFT_WALL -> if (direction < 0f) 1 else 2
+            ClimbingSurface.RIGHT_WALL -> if (direction < 0f) 2 else 1
+            ClimbingSurface.CEILING -> if (direction > 0f) 1 else 2
+            ClimbingSurface.FLOOR -> if (direction > 0f) 2 else 1
+        }
 
     private fun recomputeDimensions(pet: PetEntry, keepGrounded: Boolean) {
         val density = resources.displayMetrics.density
@@ -615,7 +1069,13 @@ class PetOverlayService : Service() {
             // Keep horizontally centered while resizing
             posX += (oldW - viewW) / 2f
             if (!pet.flying) {
-                posY = computeFloorY(pet)
+                posY += (oldH - viewH) / 2f
+                when (climbingSurface) {
+                    ClimbingSurface.FLOOR -> posY = computeFloorY(pet)
+                    ClimbingSurface.LEFT_WALL -> posX = computeLeftWallX()
+                    ClimbingSurface.RIGHT_WALL -> posX = computeRightWallX()
+                    ClimbingSurface.CEILING -> posY = computeClimbCeilingY(pet)
+                }
             } else {
                 posY += (oldH - viewH) / 2f
             }
@@ -665,6 +1125,19 @@ class PetOverlayService : Service() {
         return (screenH - viewH - navMargin - userOffsetPx + offset).coerceAtLeast(0f)
     }
 
+    private fun computeClimbCeilingY(pet: PetEntry): Float =
+        (prefs.ceilingOffsetDp * resources.displayMetrics.density)
+            .coerceAtMost(computeFloorY(pet))
+
+    private fun computeLeftWallX(): Float {
+        val maxX = (screenW - viewW).coerceAtLeast(0).toFloat()
+        val offset = prefs.wallOffsetDp * resources.displayMetrics.density
+        return offset.coerceAtMost(maxX / 2f)
+    }
+
+    private fun computeRightWallX(): Float =
+        (screenW - viewW).coerceAtLeast(0) - computeLeftWallX()
+
     private fun computeFlyTargetY(): Float {
         val topMargin = 0f
         val maxY = (screenH - viewH).coerceAtLeast(0).toFloat()
@@ -674,14 +1147,38 @@ class PetOverlayService : Service() {
     }
 
     private fun randomInsideX(): Float {
+        val maxX = (screenW - viewW).coerceAtLeast(0).toFloat()
+        val pet = currentPet
+        if (
+            pet?.climbing == true
+            && !pet.flying
+            && maxX > 0f
+            && Random.nextFloat() < 0.25f
+        ) {
+            return if (Random.nextBoolean()) 0f else maxX
+        }
+
         val margin = (24 * resources.displayMetrics.density)
-        val maxX = (screenW - viewW - margin).coerceAtLeast(margin)
-        return if (maxX <= margin) margin else Random.nextFloat() * (maxX - margin) + margin
+        val innerMaxX = (screenW - viewW - margin).coerceAtLeast(margin)
+        return if (innerMaxX <= margin) margin else Random.nextFloat() * (innerMaxX - margin) + margin
     }
 
     private fun nearestExitDirection(): Int {
         val center = posX + viewW / 2f
         return if (center >= screenW / 2f) 1 else -1
+    }
+
+    private fun canBeginSwitchExit(pet: PetEntry, floorY: Float): Boolean {
+        if (state == State.DRAGGING || state == State.THROWN) return false
+        val density = resources.displayMetrics.density
+        return if (pet.flying) {
+            val bobAmplitude = 10f * density * 0.5f
+            abs(posY - computeFlyTargetY()) <= bobAmplitude + 2f
+        } else {
+            (!pet.climbing || climbingSurface == ClimbingSurface.FLOOR)
+                && abs(posY - floorY) <= 2f
+                && abs(velY) <= 1f
+        }
     }
 
     private fun updateScreenMetrics() {
@@ -719,6 +1216,7 @@ class PetOverlayService : Service() {
         }
         spriteView = null
         currentPet = null
+        stopRequested = false
         prefs.isEnabled = false
         sendBroadcast(Intent(BROADCAST_STOPPED).setPackage(packageName))
         stopForeground(STOP_FOREGROUND_REMOVE)

@@ -2384,8 +2384,8 @@ class DesktopPet(ArceusMechanics, RuinousQuartetMechanics, KitakamiMechanics, Ca
 
             elif anim_state in ['beast_channeling', 'beast_roar', 'beast_wait_clear']:
                 anim_state = 'idle'
-            elif anim_state in ['arceus_judgment', 'arceus_absorbing', 'arceus_type_selection', 'arceus_descending', 'arceus_victim_lifted', 'arceus_fighting_barrage', 'arceus_fire_blast', 'arceus_psychic_levitated', 'arceus_psychic_fall']:
-                anim_state = 'falling' if anim_state in ['arceus_victim_lifted', 'arceus_fighting_barrage', 'arceus_fire_blast', 'arceus_psychic_levitated', 'arceus_psychic_fall'] else 'idle'
+            elif anim_state in ['arceus_judgment', 'arceus_absorbing', 'arceus_type_selection', 'arceus_descending', 'arceus_victim_lifted', 'arceus_fighting_barrage', 'arceus_fire_blast', 'arceus_psychic_levitated', 'arceus_psychic_fall', 'arceus_bug_launched', 'arceus_bug_web_drop', 'arceus_bug_hanging']:
+                anim_state = 'falling' if anim_state in ['arceus_victim_lifted', 'arceus_fighting_barrage', 'arceus_fire_blast', 'arceus_psychic_levitated', 'arceus_psychic_fall', 'arceus_bug_launched', 'arceus_bug_web_drop'] else 'idle'
             elif anim_state in ['arceus_ascend', 'arceus_approach']:
                 anim_state = 'walking'
                 target_ms = self.frame_rate_active

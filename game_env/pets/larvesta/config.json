@@ -9,7 +9,8 @@
         "psychic_type": false,
         "fighting_type": false,
         "fire_type": true,
-        "bug_type": true
+        "bug_type": true,
+        "is_climbing": true
     },
     "images": {
         "idle_is_animated": true,
