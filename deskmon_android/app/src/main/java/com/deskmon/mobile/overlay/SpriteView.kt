@@ -3,9 +3,11 @@ package com.deskmon.mobile.overlay
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.view.View
+import kotlin.math.min
 
 /**
  * Draws a single cell from a 4x3 pixel-art spritesheet using nearest-neighbor scaling.
@@ -25,6 +27,22 @@ class SpriteView(context: Context) : View(context) {
         isAntiAlias = false
         isDither = false
     }
+    private var shinyTransitionProgress: Float? = null
+    private val flashPaint = Paint().apply {
+        color = Color.rgb(255, 239, 170)
+        style = Paint.Style.FILL
+        isAntiAlias = false
+    }
+    private val pixelParticles = arrayOf(
+        floatArrayOf(-2f, -3f, -5f, -7f),
+        floatArrayOf(0f, -4f, 1f, -8f),
+        floatArrayOf(3f, -2f, 7f, -5f),
+        floatArrayOf(4f, 0f, 8f, 1f),
+        floatArrayOf(2f, 3f, 5f, 7f),
+        floatArrayOf(0f, 4f, -1f, 8f),
+        floatArrayOf(-3f, 2f, -7f, 5f),
+        floatArrayOf(-4f, 0f, -8f, -1f),
+    )
 
     fun setSprite(bitmap: Bitmap?, cellWidth: Int, cellHeight: Int) {
         val old = sheet
@@ -47,6 +65,11 @@ class SpriteView(context: Context) : View(context) {
         }
     }
 
+    fun setShinyTransitionProgress(progress: Float?) {
+        shinyTransitionProgress = progress?.coerceIn(0f, 1f)
+        invalidate()
+    }
+
     fun release() {
         sheet?.let {
             if (!it.isRecycled) it.recycle()
@@ -64,5 +87,59 @@ class SpriteView(context: Context) : View(context) {
         srcRect.set(sx, sy, (sx + cellW).coerceAtMost(bmp.width), (sy + cellH).coerceAtMost(bmp.height))
         dstRect.set(0, 0, width, height)
         canvas.drawBitmap(bmp, srcRect, dstRect, paint)
+
+        shinyTransitionProgress?.let { progress ->
+            drawShinyFlash(canvas, progress)
+        }
+    }
+
+    private fun drawShinyFlash(canvas: Canvas, progress: Float) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val unit = (min(width, height) / 22f).coerceAtLeast(2f)
+        val growth = (progress * 2f).coerceIn(0f, 1f)
+
+        if (progress <= 0.5f) {
+            drawPixelStar(canvas, cx, cy, unit, 1 + (growth * 7f).toInt(), (growth * 255f).toInt())
+            return
+        }
+
+        val dissolve = ((progress - 0.5f) * 2f).coerceIn(0f, 1f)
+        drawPixelStar(canvas, cx, cy, unit, 8, ((1f - dissolve) * 255f).toInt())
+
+        val spread = 1f - (1f - dissolve) * (1f - dissolve)
+        val particleAlpha = (
+            min(1f, dissolve * 2.5f) * (1f - dissolve) * 255f
+        ).toInt()
+        pixelParticles.forEachIndexed { index, particle ->
+            flashPaint.color = if (index % 3 == 0) Color.WHITE else Color.rgb(255, 220, 125)
+            flashPaint.alpha = particleAlpha
+            val x = cx + (particle[0] + (particle[2] - particle[0]) * spread) * unit
+            val y = cy + (particle[1] + (particle[3] - particle[1]) * spread) * unit
+            canvas.drawRect(x, y, x + unit, y + unit, flashPaint)
+        }
+    }
+
+    private fun drawPixelStar(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        unit: Float,
+        segments: Int,
+        alpha: Int,
+    ) {
+        flashPaint.color = Color.rgb(255, 239, 170)
+        flashPaint.alpha = alpha
+        for (step in 1..segments) {
+            val offset = step * unit
+            canvas.drawRect(cx - unit / 2f, cy - offset, cx + unit / 2f, cy - offset + unit, flashPaint)
+            canvas.drawRect(cx - unit / 2f, cy + offset - unit, cx + unit / 2f, cy + offset, flashPaint)
+            canvas.drawRect(cx - offset, cy - unit / 2f, cx - offset + unit, cy + unit / 2f, flashPaint)
+            canvas.drawRect(cx + offset - unit, cy - unit / 2f, cx + offset, cy + unit / 2f, flashPaint)
+        }
+
+        flashPaint.color = Color.WHITE
+        flashPaint.alpha = alpha
+        canvas.drawRect(cx - unit, cy - unit, cx + unit, cy + unit, flashPaint)
     }
 }

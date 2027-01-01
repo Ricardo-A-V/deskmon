@@ -1,11 +1,14 @@
 package com.deskmon.mobile
 
 import android.Manifest
+import android.app.Dialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +16,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -36,7 +40,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: PetAdapter
 
     private lateinit var btnPower: TextView
+    private lateinit var btnInfo: ImageView
     private lateinit var btnShiny: TextView
+    private lateinit var btnGrab: TextView
     private lateinit var sliderFlyHeight: SeekBar
     private lateinit var tvFlyHeightValue: TextView
     private lateinit var sliderSize: SeekBar
@@ -74,7 +80,9 @@ class MainActivity : AppCompatActivity() {
         allPets = PetRepository.loadAll(this)
 
         btnPower = findViewById(R.id.btnPower)
+        btnInfo = findViewById(R.id.btnInfo)
         btnShiny = findViewById(R.id.btnShiny)
+        btnGrab = findViewById(R.id.btnGrab)
         sliderFlyHeight = findViewById(R.id.sliderFlyHeight)
         tvFlyHeightValue = findViewById(R.id.tvFlyHeightValue)
         sliderSize = findViewById(R.id.sliderSize)
@@ -132,6 +140,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        updateGrabButton()
+        btnGrab.setOnClickListener {
+            prefs.canGrab = !prefs.canGrab
+            updateGrabButton()
+            notifyConfigChanged(recomputeGeometry = false)
+        }
+
         // Fly Height: 0..100, step 5 (progress 0..20)
         sliderFlyHeight.progress = prefs.flyHeightPercent / 5
         tvFlyHeightValue.text = "${prefs.flyHeightPercent}%"
@@ -166,11 +181,11 @@ class MainActivity : AppCompatActivity() {
 
         // Ground Offset: -100..120, step 5 (progress 0..44)
         sliderGroundOffset.progress = ((prefs.groundOffsetDp + 100) / 5).coerceIn(0, 44)
-        tvGroundOffsetValue.text = "${prefs.groundOffsetDp} dp"
+        tvGroundOffsetValue.text = "${groundOffsetDisplayPercent(sliderGroundOffset.progress)}%"
         sliderGroundOffset.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val dp = (-100 + progress * 5).coerceIn(-100, 120)
-                tvGroundOffsetValue.text = "$dp dp"
+                tvGroundOffsetValue.text = "${groundOffsetDisplayPercent(progress)}%"
                 if (fromUser) {
                     prefs.groundOffsetDp = dp
                     notifyConfigChanged()
@@ -186,6 +201,10 @@ class MainActivity : AppCompatActivity() {
 
         btnPower.setOnClickListener {
             togglePower()
+        }
+
+        btnInfo.setOnClickListener {
+            showInfoDialog()
         }
 
         btnFilterFavorites.setOnClickListener {
@@ -292,6 +311,22 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun updateGrabButton() {
+        val isOn = prefs.canGrab
+        btnGrab.setBackgroundResource(
+            if (isOn) R.drawable.bg_pixel_power_on else R.drawable.bg_pixel_power_off
+        )
+        btnGrab.setText(if (isOn) R.string.power_on else R.string.power_off)
+        btnGrab.setTextColor(
+            ContextCompat.getColor(this, if (isOn) R.color.power_on_green else R.color.text_secondary)
+        )
+    }
+
+    private fun groundOffsetDisplayPercent(progress: Int): Int {
+        val maxProgress = sliderGroundOffset.max.coerceAtLeast(1)
+        return ((progress * 100 + maxProgress / 2) / maxProgress).coerceIn(0, 100)
+    }
+
     private fun updateFavoritesChip() {
         btnFilterFavorites.setBackgroundResource(
             if (favoritesOnly) R.drawable.bg_pixel_chip_on else R.drawable.bg_pixel_chip_off
@@ -343,10 +378,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun notifyConfigChanged() {
+    private fun notifyConfigChanged(recomputeGeometry: Boolean = true) {
         if (prefs.isEnabled) {
             val i = Intent(this, PetOverlayService::class.java).apply {
                 action = PetOverlayService.ACTION_UPDATE_CONFIG
+                putExtra(PetOverlayService.EXTRA_RECOMPUTE_GEOMETRY, recomputeGeometry)
             }
             startService(i)
         }
@@ -369,6 +405,38 @@ class MainActivity : AppCompatActivity() {
             ) {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
             }
+        }
+    }
+
+    private fun showInfoDialog() {
+        val dialog = Dialog(this)
+        val content = layoutInflater.inflate(R.layout.dialog_info, null)
+        dialog.setContentView(content)
+        dialog.setCancelable(true)
+        dialog.setCanceledOnTouchOutside(true)
+
+        content.findViewById<TextView>(R.id.btnInfoClose).setOnClickListener {
+            dialog.dismiss()
+        }
+        content.findViewById<TextView>(R.id.btnInfoPc).setOnClickListener {
+            dialog.dismiss()
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Ricardo-A-V/deskmon"))
+            )
+        }
+
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.78f)
+            val density = resources.displayMetrics.density
+            val horizontalMargin = (24f * density).toInt()
+            val maxWidth = (480f * density).toInt()
+            setLayout(
+                minOf(resources.displayMetrics.widthPixels - horizontalMargin * 2, maxWidth),
+                WindowManager.LayoutParams.WRAP_CONTENT,
+            )
         }
     }
 }

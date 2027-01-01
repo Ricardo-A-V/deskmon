@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="18dp"
+        android:height="18dp"
+        android:viewportWidth="20"
+        android:viewportHeight="20">
+
+    <!-- Dark outline -->
+    <path
+        android:fillColor="#744A34"
+        android:pathData="M6,1h3v1H6z M5,2h1v8H5z M9,2h1v6H9z M10,7h2v1h-2z M12,8h3v1h-3z M15,9h2v1h-2z M17,10h1v5h-1z M4,9h1v1H4z M3,10h1v4H3z M4,14h1v2H4z M5,16h1v2H5z M6,18h9v1H6z M15,15h1v2h-1z M16,14h1v1h-1z M14,17h1v1h-1z M12,8h1v3h-1z M14,9h1v3h-1z" />
+
+    <!-- Base skin tone -->
+    <path
+        android:fillColor="#DFA376"
+        android:pathData="M6,2h3v8H6z M9,8h3v2H9z M12,9h2v2h-2z M14,10h3v1h-3z M4,10h1v4H4z M5,10h12v5H5z M5,15h10v1H5z M6,16h8v2H6z" />
+
+    <!-- Highlight -->
+    <path
+        android:fillColor="#F5C79D"
+        android:pathData="M6,2h1v6H6z M10,8h1v2h-1z M13,9h1v1h-1z M5,11h2v3H5z M6,16h2v1H6z" />
+
+    <!-- Subtle shadow (bent fingers & palm fold) -->
+    <path
+        android:fillColor="#B97955"
+        android:pathData="M9,9h1v3H9z M12,10h1v2h-1z M14,11h1v2h-1z M16,11h1v3h-1z M7,14h5v1H7z M11,16h3v1h-3z" />
+</vector>

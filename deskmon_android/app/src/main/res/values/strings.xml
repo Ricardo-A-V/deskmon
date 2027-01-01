@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DESKMON</string>
+    <string name="app_name">Deskmon</string>
     <string name="app_subtitle_off">OFF · %1$s</string>
     <string name="app_subtitle_on">ON · %1$s</string>
     <string name="app_subtitle_exiting">EXITING…</string>
+    <string name="info_button_description">App information</string>
+    <string name="info_title">About Deskmon</string>
+    <string name="info_intro">A tiny Pokemon companion that roams over your screen while you use other apps.</string>
+    <string name="info_how_title">HOW IT WORKS</string>
+    <string name="info_how_body">Allow overlay permission, then tap ON. Choose a Pokemon from the list; search or use FAVS to find one. SHINY changes its form, GRAB lets you drag and throw it, and the sliders adjust its height and size.</string>
+    <string name="info_pc_version">Check out the PC version!</string>
+    <string name="close">X</string>
     <string name="power_on">ON</string>
     <string name="power_off">OFF</string>
     <string name="permission_needed">Overlay permission ("Display over other apps") is required to start.</string>
     <string name="grant_permission">ALLOW</string>
     <string name="shiny_label">Shiny Mode</string>
+    <string name="grab_label">Grab Pokemon</string>
     <string name="fly_height_label">Fly Height</string>
     <string name="size_label">Size</string>
     <string name="ground_offset_label">Ground Offset</string>

@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -62,6 +63,11 @@ class PetOverlayService : Service() {
     private var currentShiny = false
     private var pendingPetId: String? = null
     private var pendingShiny = false
+    private var shinyTransitionBitmap: Bitmap? = null
+    private var shinyTransitionTarget = false
+    private var shinyTransitionActive = false
+    private var shinyTransitionElapsedMs = 0L
+    private var shinyTransitionSwapped = false
 
     private var state = State.IDLE
     private var posX = 0f
@@ -166,7 +172,17 @@ class PetOverlayService : Service() {
                 if (pet == null) {
                     stopSelf()
                 } else {
-                    recomputeDimensions(pet, keepGrounded = true)
+                    updateTouchabilityFlags()
+                    if (!prefs.canGrab && state == State.DRAGGING) {
+                        velocityTracker?.recycle()
+                        velocityTracker = null
+                        velX = 0f
+                        velY = 0f
+                        state = State.THROWN
+                    }
+                    if (intent?.getBooleanExtra(EXTRA_RECOMPUTE_GEOMETRY, true) != false) {
+                        recomputeDimensions(pet, keepGrounded = true)
+                    }
                     applyLayout()
                 }
             }
@@ -175,6 +191,7 @@ class PetOverlayService : Service() {
                 if (currentPet == null) {
                     stopSelf()
                 } else {
+                    cancelShinyTransition()
                     pendingPetId = null
                     exitDir = nearestExitDirection()
                     state = State.EXITING_STOP
@@ -191,15 +208,18 @@ class PetOverlayService : Service() {
         val desiredPet = PetRepository.findById(this, petId) ?: return
         val desiredShiny = shiny && desiredPet.hasShiny
 
-        // If the requested Pokemon & shiny state matches what is already active,
-        // cancel any pending exit/switch so rapid toggles never spawn stale state.
-        if (cur.id == desiredPet.id && currentShiny == desiredShiny) {
-            pendingPetId = null
+        if (cur.id == desiredPet.id) {
+            if (shinyTransitionActive) {
+                if (desiredShiny == shinyTransitionTarget) return
+                cancelShinyTransition()
+            }
             if (state == State.EXITING_SWITCH || state == State.EXITING_STOP) {
+                pendingPetId = null
                 targetX = randomInsideX()
                 state = State.ENTERING
                 startLoop()
             }
+            if (currentShiny != desiredShiny) beginShinyTransition(desiredPet, desiredShiny)
             return
         }
 
@@ -212,7 +232,54 @@ class PetOverlayService : Service() {
         startLoop()
     }
 
+    private fun beginShinyTransition(pet: PetEntry, useShiny: Boolean) {
+        val sheet = PetRepository.loadSpritesheet(this, pet, useShiny) ?: return
+        cancelShinyTransition()
+        shinyTransitionBitmap = sheet
+        shinyTransitionTarget = useShiny
+        shinyTransitionActive = true
+        shinyTransitionElapsedMs = 0L
+        shinyTransitionSwapped = false
+        spriteView?.setShinyTransitionProgress(0f)
+        startLoop()
+    }
+
+    private fun cancelShinyTransition() {
+        shinyTransitionBitmap?.let { if (!it.isRecycled) it.recycle() }
+        shinyTransitionBitmap = null
+        shinyTransitionActive = false
+        shinyTransitionElapsedMs = 0L
+        shinyTransitionSwapped = false
+        spriteView?.setShinyTransitionProgress(null)
+    }
+
+    private fun updateShinyTransition(dtMs: Long) {
+        if (!shinyTransitionActive) return
+        shinyTransitionElapsedMs += dtMs
+        val progress = (shinyTransitionElapsedMs.toFloat() / SHINY_TRANSITION_DURATION_MS).coerceIn(0f, 1f)
+        spriteView?.setShinyTransitionProgress(progress)
+
+        if (!shinyTransitionSwapped && shinyTransitionElapsedMs >= SHINY_TRANSITION_DURATION_MS / 2) {
+            val pet = currentPet
+            val sheet = shinyTransitionBitmap
+            if (pet != null && sheet != null) {
+                shinyTransitionBitmap = null
+                spriteView?.setSprite(sheet, pet.cellW, pet.cellH)
+                currentShiny = shinyTransitionTarget
+                shinyTransitionSwapped = true
+            }
+        }
+
+        if (shinyTransitionElapsedMs >= SHINY_TRANSITION_DURATION_MS) {
+            spriteView?.setShinyTransitionProgress(null)
+            shinyTransitionActive = false
+            shinyTransitionElapsedMs = 0L
+            shinyTransitionSwapped = false
+        }
+    }
+
     private fun spawnPet(pet: PetEntry, shiny: Boolean, fromSide: Int?) {
+        cancelShinyTransition()
         val useShiny = shiny && pet.hasShiny
         val sheet = PetRepository.loadSpritesheet(this, pet, useShiny)
             ?: PetRepository.loadSpritesheet(this, pet, false)
@@ -251,9 +318,7 @@ class PetOverlayService : Service() {
             viewW,
             viewH,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            overlayFlags(),
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -262,6 +327,7 @@ class PetOverlayService : Service() {
 
         params.width = viewW
         params.height = viewH
+        params.flags = overlayFlags()
         params.x = posX.roundToInt()
         params.y = posY.roundToInt()
 
@@ -278,7 +344,7 @@ class PetOverlayService : Service() {
 
     private fun handleTouch(event: MotionEvent): Boolean {
         val pet = currentPet ?: return false
-        if (state == State.EXITING_STOP || state == State.EXITING_SWITCH) return false
+        if (!prefs.canGrab || state == State.EXITING_STOP || state == State.EXITING_SWITCH) return false
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -357,6 +423,7 @@ class PetOverlayService : Service() {
 
     private fun updateSimulation(dtSec: Float, dtMs: Long, nowMs: Long) {
         val pet = currentPet ?: return
+        updateShinyTransition(dtMs)
         val speedPx = (pet.speed.coerceAtLeast(1f) * 34f) * resources.displayMetrics.density * 0.55f
         val exitSpeedPx = speedPx * 1.45f
         val floorY = computeFloorY(pet)
@@ -560,6 +627,23 @@ class PetOverlayService : Service() {
         }
     }
 
+    private fun overlayFlags(): Int {
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        if (!prefs.canGrab) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        return flags
+    }
+
+    private fun updateTouchabilityFlags() {
+        val params = layoutParams ?: return
+        params.flags = if (prefs.canGrab) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+    }
+
     private fun applyLayout() {
         val view = spriteView ?: return
         val params = layoutParams ?: return
@@ -623,6 +707,7 @@ class PetOverlayService : Service() {
 
     private fun cleanupAndStop() {
         stopLoop()
+        cancelShinyTransition()
         spriteView?.let { v ->
             if (v.parent != null) {
                 try {
@@ -678,6 +763,7 @@ class PetOverlayService : Service() {
 
     override fun onDestroy() {
         stopLoop()
+        cancelShinyTransition()
         try {
             unregisterReceiver(screenReceiver)
         } catch (_: IllegalArgumentException) {
@@ -706,9 +792,11 @@ class PetOverlayService : Service() {
 
         const val EXTRA_PET_ID = "extra_pet_id"
         const val EXTRA_SHINY = "extra_shiny"
+        const val EXTRA_RECOMPUTE_GEOMETRY = "extra_recompute_geometry"
 
         private const val CHANNEL_ID = "deskmon_overlay_channel"
         private const val NOTIF_ID = 1001
         private const val TICK_MS = 33L
+        private const val SHINY_TRANSITION_DURATION_MS = 500L
     }
 }

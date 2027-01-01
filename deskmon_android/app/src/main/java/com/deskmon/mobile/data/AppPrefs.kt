@@ -13,6 +13,10 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean("use_shiny", false)
         set(value) = prefs.edit().putBoolean("use_shiny", value).apply()
 
+    var canGrab: Boolean
+        get() = prefs.getBoolean("can_grab", true)
+        set(value) = prefs.edit().putBoolean("can_grab", value).apply()
+
     var flyHeightPercent: Int
         get() = prefs.getInt("fly_height_percent", 50).coerceIn(0, 100)
         set(value) = prefs.edit().putInt("fly_height_percent", value.coerceIn(0, 100)).apply()
